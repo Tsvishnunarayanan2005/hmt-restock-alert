@@ -10,7 +10,7 @@ The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone d
 
 1. In Telegram, open your bot and send `/start`.
 2. Get your chat ID on your Windows PC:
-   - Install dependencies: `python -m pip install -r requirements.txt`
+   - Install the small helper dependency: `python -m pip install requests`
    - Run `python get_chat_id.py`. It asks for your bot token with hidden input; the token is not saved or printed.
    - Copy the numeric chat ID it prints.
 3. In this repository, go to **Settings → Secrets and variables → Actions → New repository secret** and add:
