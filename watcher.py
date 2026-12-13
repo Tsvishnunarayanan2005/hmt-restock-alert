@@ -228,9 +228,9 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         if not is_hmt_in_target(title) or (is_hmt_in_target(fallback_name) and len(fallback_name) > len(title)):
             title = fallback_name
         lower = body.lower()
-        if re.search(r"out\\s+of\\s+stock|sold\\s*out|coming\\s+soon|notify\\s+me", lower):
+        if re.search(r"out\s+of\s+stock|sold\s*out|coming\s+soon|notify\s+me", lower):
             available = False
-        elif re.search(r"add\\s+to\\s+cart|buy\\s+now|in\\s+stock", lower):
+        elif re.search(r"add\s+to\s+cart|buy\s+now|in\s+stock", lower):
             available = True
         else:
             print(f"HMT .in stock status unavailable; status skipped for {title!r}.")
