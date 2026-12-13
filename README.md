@@ -1,10 +1,10 @@
 # HMT Kohinoor Restock Alert
 
-Checks HMT Kohinoor Quartz, HMT Sangam MGSS 05 across its color variants, and HMT Inox Gold IGSS 05 Yellow once an hour. It sends a Telegram message when a watched model changes from sold out to available. Automatic models are excluded.
+Checks the watched non-automatic HMT Kohinoor Quartz models, Sangam MGSS 05 color variants, and HMT Inox Gold IGSS 05 Yellow on both hmtwatches.store and hmtwatches.in. It sends a Telegram message when a watched model changes from sold out to available.
 
 ## Where it runs
 
-The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone do not need to stay on; Telegram can deliver the alert to both. The repository is public, so the source and saved stock snapshot are public. The Telegram bot token is only read from an Actions secret and must never be committed.
+The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone do not need to stay on; Telegram can deliver the alert to both. It checks at 10:00 AM and 11:30 AM IST daily through January 12, 2027 (30 days from setup). The repository is public, so the source and saved stock snapshot are public. The Telegram bot token is only read from an Actions secret and must never be committed.
 
 ## One-time setup
 
@@ -17,16 +17,16 @@ The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone d
    - `TELEGRAM_BOT_TOKEN`: the token from BotFather
    - `TELEGRAM_CHAT_ID`: the numeric chat ID from step 2
 4. Go to **Actions → HMT Kohinoor Restock Alert → Run workflow** once. This records the current stock as the baseline; it does not send an alert for watches that are already available.
-5. The workflow then checks hourly, near minute 17 of each hour.
+5. The workflow checks both official HMT sites at 10:00 AM and 11:30 AM IST daily through January 12, 2027. GitHub may start scheduled runs a little after the requested time.
 
 ## Alerts and state
 
 The monitor alerts only on a new in-stock transition for a watched model. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
 
-If HMT changes its page layout or blocks automated access, the workflow will fail safely and will not send a false restock alert. Review the run log under **Actions**.
+The checker discovers matching products in the hmtwatches.in catalog and reads their product pages. If HMT changes its page layout, a watched product is not listed there, or automated access fails, that site may not yield a status; review the run log under **Actions**. The existing hmtwatches.store search checks are retained.
 
 The GitHub Action runs the checker in the cloud; it does not switch execution between your laptop and phone. Both devices can receive the Telegram alert.
 
 ## Local manual run
 
-With Python installed, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your terminal, then run `python watcher.py`. The hourly schedule is managed by GitHub Actions.
+With Python installed, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your terminal, then run `python watcher.py`. The twice-daily schedule is managed by GitHub Actions.
