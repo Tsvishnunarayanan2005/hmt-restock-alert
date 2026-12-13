@@ -129,17 +129,11 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         if len(items) == previous_count:
             break
         previous_count = len(items)
-        clicked = page.evaluate("""() => {
-          const norm = e => (e.innerText || e.textContent || "").replace(/\\s+/g, " ").trim();
-          const controls = Array.from(document.querySelectorAll('button, a, [role="button"], [onclick]'));
-          const control = controls.find(e => norm(e) === "Load More");
-          if (!control) return false;
-          control.click();
-          return true;
-        }""")
-        if not clicked:
+        load_more = page.locator("#loadMoreBtnData")
+        if not load_more.count() or not load_more.is_visible():
             break
         try:
+            load_more.click(timeout=10000)
             page.wait_for_function(
                 """previous => new Set(Array.from(document.querySelectorAll('a[href*="/product-"], a[href*="/product_overview"]')).map(a => a.href)).size > previous""",
                 len(items),
@@ -148,6 +142,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         except PlaywrightTimeoutError:
             break
 
+    print(f"HMT .in catalog: scanned {previous_count if previous_count > 0 else 0} unique product links; found {len(candidates)} matching watch pages.")
     found: dict[str, bool] = {}
     for url, fallback_name in candidates.items():
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
@@ -261,7 +256,7 @@ def main() -> None:
         previous_data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         previous_available = set(previous_data.get("available", []))
         initialized = bool(previous_data.get("initialized"))
-        in_site_initialized = bool(previous_data.get("hmtwatches_in_initialized"))
+        in_site_initialized = bool(previous_data.get("hmtwatches_in_model_count", 0))
     else:
         previous_data = {}
         previous_available = set()
@@ -283,7 +278,13 @@ def main() -> None:
             )
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    state = {"initialized": True, "hmtwatches_in_initialized": True, "available": current_available}
+    in_site_model_count = sum(1 for name in current if name.startswith(HMT_IN_PREFIX))
+    state = {
+        "initialized": True,
+        "hmtwatches_in_initialized": in_site_model_count > 0,
+        "hmtwatches_in_model_count": in_site_model_count,
+        "available": current_available,
+    }
     new_text = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
     old_text = STATE_FILE.read_text(encoding="utf-8") if STATE_FILE.exists() else ""
     if old_text != new_text:
