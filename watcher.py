@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 import requests
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import sync_playwright
 
 PAGE_URL = "https://www.hmtwatches.store/search/kohinoor"
@@ -78,10 +79,25 @@ def collect_quartz_stock() -> dict[str, bool]:
                 remove_filter.first.click(timeout=15000)
                 try:
                     page.wait_for_load_state("networkidle", timeout=20000)
-                except Exception:
+                except PlaywrightTimeoutError:
                     pass
 
-            page.get_by_text(re.compile(r"\d+\s+Results?\s+found", re.I)).wait_for(timeout=30000)
+            # HMT may omit the result-count label in some layouts. Accept either
+            # that label or a visible Quartz product title as evidence that the
+            # search page rendered.
+            try:
+                page.get_by_text(re.compile(r"\d+\s+Results?\s+found", re.I)).wait_for(timeout=5000)
+            except PlaywrightTimeoutError:
+                try:
+                    page.get_by_text(re.compile(r"HMT\s+Kohinoor\s+Quartz", re.I)).first.wait_for(timeout=25000)
+                except PlaywrightTimeoutError:
+                    title = page.title()
+                    excerpt = page.locator("body").inner_text(timeout=5000)[:500]
+                    raise RuntimeError(
+                        "HMT search page did not show its result count or Quartz products. "
+                        f"Page title: {title!r}; visible text: {excerpt!r}"
+                    ) from None
+
             products = page.evaluate(CARD_SCAN)
         finally:
             browser.close()
