@@ -2,8 +2,10 @@ name: HMT Kohinoor Restock Alert
 
 on:
   schedule:
-    - cron: "30 4 * * *" # 10:00 AM IST
-    - cron: "0 6 * * *"  # 11:30 AM IST
+    - cron: "30 0-3,6-23 * * *" # Hourly at :00 IST, outside the alert window
+    - cron: "30,40,50 4 * * *" # 10:00, 10:10, 10:20 AM IST
+    - cron: "0,10,20,30,40,50 5 * * *" # 10:30 through 11:20 AM IST
+    - cron: "0 6 * * *" # 11:30 AM IST
   workflow_dispatch:
     inputs:
       test_telegram:
@@ -20,31 +22,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check 30-day monitoring window
-        id: monitor_window
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == "schedule" && "$(date -u +%F)" > "2027-01-12" ]]; then
-            echo "active=false" >> "$GITHUB_OUTPUT"
-            echo "The 30-day monitoring window has ended; skipping this scheduled run."
-          else
-            echo "active=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Check out repository
-        if: steps.monitor_window.outputs.active == 'true'
         uses: actions/checkout@v4
       - name: Set up Python
-        if: steps.monitor_window.outputs.active == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
       - name: Install dependencies
-        if: steps.monitor_window.outputs.active == 'true'
         run: |
           python -m pip install -r requirements.txt
           python -m playwright install --with-deps chromium
       - name: Check HMT pages with curl
-        if: steps.monitor_window.outputs.active == 'true'
         env:
           HMT_USER_AGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         run: |
@@ -58,7 +47,6 @@ jobs:
             test "$status" = "200"
           done
       - name: Check watched HMT stock and send alert if newly available
-        if: steps.monitor_window.outputs.active == 'true'
         run: python watcher.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -67,7 +55,6 @@ jobs:
           HMT_USER_AGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
           TELEGRAM_TEST: ${{ inputs.test_telegram }}
       - name: Save state changes
-        if: steps.monitor_window.outputs.active == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
