@@ -213,6 +213,12 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
     for url, fallback_name in candidates.items():
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
         page.locator("body").wait_for(state="visible", timeout=30000)
+        final_url = page.url
+        # HMT currently redirects some older indexed product URLs to its homepage.
+        # Never treat the homepage or its banners as a product stock result.
+        if not re.search(r"/product(?:_overview|-)", final_url, re.I):
+            print(f"HMT .in product page unavailable (redirected); status skipped for {fallback_name!r}: {final_url}")
+            continue
         body = page.locator("body").inner_text(timeout=10000)
         title = ""
         try:
@@ -222,12 +228,13 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         if not is_hmt_in_target(title) or (is_hmt_in_target(fallback_name) and len(fallback_name) > len(title)):
             title = fallback_name
         lower = body.lower()
-        if re.search(r"out\s+of\s+stock|sold\s*out|coming\s+soon|notify\s+me", lower):
+        if re.search(r"out\\s+of\\s+stock|sold\\s*out|coming\\s+soon|notify\\s+me", lower):
             available = False
-        elif re.search(r"add\s+to\s+cart|buy\s+now|in\s+stock", lower):
+        elif re.search(r"add\\s+to\\s+cart|buy\\s+now|in\\s+stock", lower):
             available = True
         else:
-            raise RuntimeError(f"Could not determine stock status for {title!r} on hmtwatches.in.")
+            print(f"HMT .in stock status unavailable; status skipped for {title!r}.")
+            continue
         found[HMT_IN_PREFIX + title] = available
         print(f"HMT .in stock result: {title!r} = {'in stock' if available else 'out of stock'}")
     if not found:
