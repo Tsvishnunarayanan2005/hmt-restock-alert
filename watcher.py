@@ -155,6 +155,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
             name = item.get("name", "").strip()
             if is_hmt_in_target(name):
                 candidates[item["href"]] = name
+                print(f"HMT .in target candidate: {name!r} ({item['href']})")
         if len(items) == previous_count:
             break
         previous_count = len(items)
@@ -194,6 +195,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         else:
             raise RuntimeError(f"Could not determine stock status for {title!r} on hmtwatches.in.")
         found[HMT_IN_PREFIX + title] = available
+        print(f"HMT .in stock result: {title!r} = {'in stock' if available else 'out of stock'}")
     if not found:
         raise RuntimeError(
             "HMT .in catalog loaded product links, but none matched the configured Kohinoor Quartz, "
