@@ -97,7 +97,8 @@ HMT_IN_CARDS = r"""
     }
     const text = norm(card?.innerText);
     const imageName = card?.querySelector("img[alt]")?.alt || "";
-    const name = norm(imageName || link.getAttribute("aria-label") || link.title || link.innerText);
+    const titleMatch = text.match(/HMT\\s+(?:Kohinoor\\s+Quartz(?:\\s+B1)?(?:\\s+[A-Za-z]+){0,3}|Sangam\\s+MGSS\\s+05(?![A-Z])(?:\\s+[A-Za-z]+){0,2}|Inox\\s+Gold\\s+IGSS\\s+05\\s+Yellow)/i);
+    const name = norm(imageName || link.getAttribute("aria-label") || link.title || link.innerText || titleMatch?.[0]);
     items.push({ href, name, text });
   }
   return items;
@@ -119,7 +120,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
     page.locator("body").wait_for(state="visible", timeout=30000)
     candidates: dict[str, str] = {}
     previous_count = -1
-    for _ in range(35):
+    for _ in range(60):
         items = page.evaluate(HMT_IN_CARDS)
         for item in items:
             name = item.get("name", "").strip()
@@ -138,7 +139,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         }""")
         if not clicked:
             break
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(500)
 
     found: dict[str, bool] = {}
     for url, fallback_name in candidates.items():
