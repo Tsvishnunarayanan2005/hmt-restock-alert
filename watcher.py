@@ -92,7 +92,7 @@ def collect_quartz_stock() -> dict[str, bool]:
             # that label or a visible Quartz product title as evidence that the
             # search page rendered.
             try:
-                page.get_by_text(re.compile(r"\d+\s+Results?\s+found", re.I)).wait_for(timeout=5000)
+                page.get_by_text(re.compile(r"Results?\s+found", re.I)).first.wait_for(timeout=5000)
             except PlaywrightTimeoutError:
                 try:
                     page.get_by_text(re.compile(r"HMT\s+Kohinoor\s+Quartz", re.I)).first.wait_for(timeout=25000)
