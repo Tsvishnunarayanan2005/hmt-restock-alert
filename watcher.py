@@ -76,6 +76,97 @@ def is_watched_product(name: str, scope: str) -> bool:
     return False
 
 
+
+HMT_IN_CATALOG = "https://www.hmtwatches.in/watches"
+HMT_IN_PREFIX = "[hmtwatches.in] "
+
+HMT_IN_CARDS = r"""
+() => {
+  const norm = value => (value || "").replace(/\s+/g, " ").trim();
+  const links = Array.from(document.querySelectorAll('a[href*="/product-"], a[href*="/product_overview"]'));
+  const seen = new Set();
+  const items = [];
+  for (const link of links) {
+    const href = link.href;
+    if (!href || seen.has(href)) continue;
+    seen.add(href);
+    let card = link;
+    for (let depth = 0; card && depth < 8; depth++, card = card.parentElement) {
+      const text = norm(card.innerText);
+      if (text.length > 0 && text.length < 700 && /(?:₹|Rs\.?)/i.test(text)) break;
+    }
+    const text = norm(card?.innerText);
+    const imageName = card?.querySelector("img[alt]")?.alt || "";
+    const name = norm(imageName || link.getAttribute("aria-label") || link.title || link.innerText);
+    items.push({ href, name, text });
+  }
+  return items;
+}
+"""
+
+def is_hmt_in_target(name: str) -> bool:
+    if re.search(r"automatic", name, re.I):
+        return False
+    return bool(
+        re.search(r"hmt\s+kohinoor\s+quartz", name, re.I)
+        or re.search(r"hmt\s+sangam\s+mgss\s+05(?:\s|$)", name, re.I)
+        or re.search(r"hmt\s+inox\s+gold\s+igss\s+05\s+yellow", name, re.I)
+    )
+
+
+def collect_hmt_in_stock(page) -> dict[str, bool]:
+    page.goto(HMT_IN_CATALOG, wait_until="domcontentloaded", timeout=60000)
+    page.locator("body").wait_for(state="visible", timeout=30000)
+    candidates: dict[str, str] = {}
+    previous_count = -1
+    for _ in range(35):
+        items = page.evaluate(HMT_IN_CARDS)
+        for item in items:
+            name = item.get("name", "").strip()
+            if is_hmt_in_target(name):
+                candidates[item["href"]] = name
+        if len(items) == previous_count:
+            break
+        previous_count = len(items)
+        clicked = page.evaluate("""() => {
+          const norm = e => (e.innerText || e.textContent || "").replace(/\\s+/g, " ").trim();
+          const controls = Array.from(document.querySelectorAll('button, a, [role="button"], [onclick]'));
+          const control = controls.find(e => norm(e) === "Load More");
+          if (!control) return false;
+          control.click();
+          return true;
+        }""")
+        if not clicked:
+            break
+        page.wait_for_timeout(1200)
+
+    found: dict[str, bool] = {}
+    for url, fallback_name in candidates.items():
+        page.goto(url, wait_until="domcontentloaded", timeout=60000)
+        page.locator("body").wait_for(state="visible", timeout=30000)
+        body = page.locator("body").inner_text(timeout=10000)
+        title = ""
+        try:
+            title = page.locator("h1").first.inner_text(timeout=3000).strip()
+        except PlaywrightTimeoutError:
+            title = fallback_name
+        if not is_hmt_in_target(title):
+            title = fallback_name
+        lower = body.lower()
+        if re.search(r"out\s+of\s+stock|sold\s*out|coming\s+soon|notify\s+me", lower):
+            available = False
+        elif re.search(r"add\s+to\s+cart|buy\s+now|in\s+stock", lower):
+            available = True
+        else:
+            raise RuntimeError(f"Could not determine stock status for {title!r} on hmtwatches.in.")
+        found[HMT_IN_PREFIX + title] = available
+    if not found:
+        print("No matching watched products were found in the hmtwatches.in catalog.")
+    else:
+        print(f"Recognized {len(found)} watched products on hmtwatches.in.")
+    return found
+
+
 def collect_watch_stock() -> dict[str, bool]:
     result: dict[str, bool] = {}
     with sync_playwright() as playwright:
@@ -126,6 +217,8 @@ def collect_watch_stock() -> dict[str, bool]:
                     raise RuntimeError("Could not determine stock status for: " + ", ".join(unknown) + ". Keeping previous state.")
                 if not recognized:
                     raise RuntimeError(f"No target models were recognized on HMT {scope}; keeping previous state.")
+            in_page = context.new_page()
+            result.update(collect_hmt_in_stock(in_page))
         finally:
             browser.close()
     return result
@@ -160,23 +253,29 @@ def main() -> None:
         previous_data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         previous_available = set(previous_data.get("available", []))
         initialized = bool(previous_data.get("initialized"))
+        in_site_initialized = bool(previous_data.get("hmtwatches_in_initialized"))
     else:
+        previous_data = {}
         previous_available = set()
         initialized = False
+        in_site_initialized = False
 
-    # First run establishes a baseline; it does not alert for an already-available watch.
+    # The first check of the added site records a baseline to avoid a false restock alert.
     if initialized:
         newly_available = sorted(set(current_available) - previous_available)
+        if not in_site_initialized:
+            newly_available = [name for name in newly_available if not name.startswith(HMT_IN_PREFIX)]
         if newly_available:
             lines = "\n".join(f"• {name}" for name in newly_available)
             send_telegram(
                 "HMT watch restock alert\n\n"
                 + lines
-                + "\n\nCheck availability:\n" + "\n".join(WATCHES.values())
+                + "\n\nCheck availability:\n"
+                + "\n".join([*WATCHES.values(), HMT_IN_CATALOG])
             )
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    state = {"initialized": True, "available": current_available}
+    state = {"initialized": True, "hmtwatches_in_initialized": True, "available": current_available}
     new_text = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
     old_text = STATE_FILE.read_text(encoding="utf-8") if STATE_FILE.exists() else ""
     if old_text != new_text:
