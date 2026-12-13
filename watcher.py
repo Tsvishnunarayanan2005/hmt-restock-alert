@@ -15,21 +15,21 @@ CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 
 CARD_SCAN = r"""
 () => {
-  const stockWords = /sold\\s*out|soldout|out\\s*of\\s*stock|add\\s*to\\s*cart|buy\\s*now|in\\s*stock|available|choose\\s*options/i;
+  const stockWords = /sold\s*out|soldout|out\s*of\s*stock|add\s*to\s*cart|buy\s*now|in\s*stock|available|choose\s*options/i;
   const images = Array.from(document.querySelectorAll("img[alt]"))
-    .filter(img => /hmt\\s+kohinoor/i.test(img.alt || ""));
+    .filter(img => /hmt\s+kohinoor/i.test(img.alt || ""));
   const products = new Map();
 
   for (const image of images) {
-    const name = (image.alt || "").replace(/\\s+/g, " ").trim();
+    const name = (image.alt || "").replace(/\s+/g, " ").trim();
     if (!/quartz/i.test(name) || /automatic/i.test(name)) continue;
 
     let node = image.parentElement;
     let cardText = "";
     for (let depth = 0; node && depth < 9; depth++, node = node.parentElement) {
-      const text = (node.innerText || "").replace(/\\s+/g, " ").trim();
-      const productCount = (text.match(/HMT\\s+Kohinoor/gi) || []).length;
-      if (text.length < 700 && productCount === 1 && /₹\\s*[\\d,]+/.test(text) && stockWords.test(text)) {
+      const text = (node.innerText || "").replace(/\s+/g, " ").trim();
+      const productCount = (text.match(/HMT\s+Kohinoor/gi) || []).length;
+      if (text.length < 700 && productCount === 1 && /₹\s*[\d,]+/.test(text) && stockWords.test(text)) {
         cardText = text;
         break;
       }
@@ -38,9 +38,9 @@ CARD_SCAN = r"""
     if (!cardText) {
       let fallback = image.parentElement;
       for (let depth = 0; fallback && depth < 7; depth++, fallback = fallback.parentElement) {
-        const text = (fallback.innerText || "").replace(/\\s+/g, " ").trim();
-        const productCount = (text.match(/HMT\\s+Kohinoor/gi) || []).length;
-        if (text.length < 500 && productCount === 1 && /₹\\s*[\\d,]+/.test(text)) {
+        const text = (fallback.innerText || "").replace(/\s+/g, " ").trim();
+        const productCount = (text.match(/HMT\s+Kohinoor/gi) || []).length;
+        if (text.length < 500 && productCount === 1 && /₹\s*[\d,]+/.test(text)) {
           cardText = text;
           break;
         }
@@ -49,8 +49,8 @@ CARD_SCAN = r"""
 
     const lower = cardText.toLowerCase();
     let status = "unknown";
-    if (/sold\\s*out|soldout|out\\s*of\\s*stock|unavailable/.test(lower)) status = "out";
-    else if (/add\\s*to\\s*cart|buy\\s*now|in\\s*stock|available|choose\\s*options/.test(lower)) status = "in";
+    if (/sold\s*out|soldout|out\s*of\s*stock|unavailable/.test(lower)) status = "out";
+    else if (/add\s*to\s*cart|buy\s*now|in\s*stock|available|choose\s*options/.test(lower)) status = "in";
 
     const key = name.toLowerCase();
     const prior = products.get(key);
@@ -72,7 +72,7 @@ def collect_quartz_stock() -> dict[str, bool]:
 
             # Remove an active "In Stock" filter to inspect both available and sold-out models.
             remove_filter = page.get_by_role(
-                "button", name=re.compile(r"Remove\\s+In\\s+Stock", re.I)
+                "button", name=re.compile(r"Remove\s+In\s+Stock", re.I)
             )
             if remove_filter.count():
                 remove_filter.first.click(timeout=15000)
@@ -81,7 +81,7 @@ def collect_quartz_stock() -> dict[str, bool]:
                 except Exception:
                     pass
 
-            page.get_by_text(re.compile(r"\\d+\\s+Results?\\s+found", re.I)).wait_for(timeout=30000)
+            page.get_by_text(re.compile(r"\d+\s+Results?\s+found", re.I)).wait_for(timeout=30000)
             products = page.evaluate(CARD_SCAN)
         finally:
             browser.close()
@@ -148,16 +148,16 @@ def main() -> None:
     if initialized:
         newly_available = sorted(set(current_available) - previous_available)
         if newly_available:
-            lines = "\\n".join(f"• {name}" for name in newly_available)
+            lines = "\n".join(f"• {name}" for name in newly_available)
             send_telegram(
-                "HMT Kohinoor Quartz restock alert\\n\\n"
+                "HMT Kohinoor Quartz restock alert\n\n"
                 + lines
-                + f"\\n\\nCheck availability: {PAGE_URL}"
+                + f"\n\nCheck availability: {PAGE_URL}"
             )
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
     state = {"initialized": True, "available": current_available}
-    new_text = json.dumps(state, indent=2, ensure_ascii=False) + "\\n"
+    new_text = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
     old_text = STATE_FILE.read_text(encoding="utf-8") if STATE_FILE.exists() else ""
     if old_text != new_text:
         STATE_FILE.write_text(new_text, encoding="utf-8")
