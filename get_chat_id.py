@@ -1,10 +1,10 @@
-import os
+import getpass
 import sys
 import requests
 
-token = os.environ.get("TELEGRAM_BOT_TOKEN")
+token = getpass.getpass("Bot token (input hidden): ").strip()
 if not token:
-    sys.exit("Set TELEGRAM_BOT_TOKEN in this terminal first.")
+    sys.exit("No bot token entered.")
 
 try:
     response = requests.get(
