@@ -80,10 +80,11 @@ def is_watched_product(name: str, scope: str) -> bool:
 HMT_IN_CATALOG = "https://www.hmtwatches.in/watches"
 HMT_IN_PREFIX = "[hmtwatches.in] "
 
+HMT_IN_LINK_SELECTOR = 'a[href*="/product-"], a[href*="/product_overview"]'
 HMT_IN_CARDS = r"""
-() => {
+links => {
   const norm = value => (value || "").replace(/\s+/g, " ").trim();
-  const links = Array.from(document.querySelectorAll('a[href*="/product-"], a[href*="/product_overview"]'));
+  const targetTitle = /HMT\s+(?:Kohinoor\s+Quartz(?:\s+B1)?(?:\s+[A-Za-z]+){0,3}|Sangam\s+MGSS\s+05(?![A-Z])(?:\s+[A-Za-z]+){0,2}|Inox\s+Gold\s+IGSS\s+05\s+Yellow)/i;
   const seen = new Set();
   const items = [];
   for (const link of links) {
@@ -91,14 +92,23 @@ HMT_IN_CARDS = r"""
     if (!href || seen.has(href)) continue;
     seen.add(href);
     let card = link;
+    let text = "";
     for (let depth = 0; card && depth < 8; depth++, card = card.parentElement) {
-      const text = norm(card.innerText);
-      if (text.length > 0 && text.length < 700 && /(?:₹|Rs\.?)/i.test(text)) break;
+      const candidate = norm(card.innerText);
+      if (candidate.length > 0 && candidate.length < 700 && /(?:₹|Rs\.?)/i.test(candidate)) {
+        text = candidate;
+        break;
+      }
     }
-    const text = norm(card?.innerText);
-    const imageName = card?.querySelector("img[alt]")?.alt || "";
-    const titleMatch = text.match(/HMT\s+(?:Kohinoor\s+Quartz(?:\s+B1)?(?:\s+[A-Za-z]+){0,3}|Sangam\s+MGSS\s+05(?![A-Z])(?:\s+[A-Za-z]+){0,2}|Inox\s+Gold\s+IGSS\s+05\s+Yellow)/i);
-    const name = norm(imageName || link.getAttribute("aria-label") || link.title || link.innerText || titleMatch?.[0]);
+    const imageName = norm(card?.querySelector("img[alt]")?.alt);
+    const labels = [
+      imageName,
+      norm(link.getAttribute("aria-label")),
+      norm(link.title),
+      norm(link.innerText),
+      norm(text.match(targetTitle)?.[0])
+    ].filter(Boolean);
+    const name = labels.find(value => targetTitle.test(value)) || labels[0] || "";
     items.push({ href, name, text });
   }
   return items;
@@ -118,13 +128,29 @@ def is_hmt_in_target(name: str) -> bool:
 def collect_hmt_in_stock(page) -> dict[str, bool]:
     page.goto(HMT_IN_CATALOG, wait_until="domcontentloaded", timeout=60000)
     page.locator("body").wait_for(state="visible", timeout=30000)
-    page.locator('a[href*="/product-"], a[href*="/product_overview"]').first.wait_for(
-        state="attached", timeout=30000
-    )
+    try:
+        page.wait_for_load_state("networkidle", timeout=15000)
+    except PlaywrightTimeoutError:
+        pass
+    try:
+        page.locator(HMT_IN_LINK_SELECTOR).first.wait_for(state="attached", timeout=30000)
+    except PlaywrightTimeoutError:
+        title = page.title()
+        excerpt = page.locator("body").inner_text(timeout=5000)[:500]
+        raise RuntimeError(
+            f"HMT .in catalog rendered no product links. Page title: {title!r}; visible text: {excerpt!r}"
+        ) from None
+
     candidates: dict[str, str] = {}
     previous_count = -1
     for _ in range(60):
-        items = page.evaluate(HMT_IN_CARDS)
+        links = page.locator(HMT_IN_LINK_SELECTOR)
+        items = links.evaluate_all(HMT_IN_CARDS)
+        raw_link_count = links.count()
+        if not items and raw_link_count:
+            raise RuntimeError(
+                f"HMT .in DOM had {raw_link_count} product links, but the scanner extracted none."
+            )
         for item in items:
             name = item.get("name", "").strip()
             if is_hmt_in_target(name):
@@ -138,14 +164,16 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         try:
             load_more.click(timeout=10000)
             page.wait_for_function(
-                """previous => new Set(Array.from(document.querySelectorAll('a[href*="/product-"], a[href*="/product_overview"]')).map(a => a.href)).size > previous""",
-                len(items),
+                """({selector, previous}) => new Set(Array.from(document.querySelectorAll(selector)).map(a => a.href)).size > previous""",
+                {"selector": HMT_IN_LINK_SELECTOR, "previous": len(items)},
                 timeout=10000,
             )
         except PlaywrightTimeoutError:
             break
 
-    print(f"HMT .in catalog: scanned {previous_count if previous_count > 0 else 0} unique product links; found {len(candidates)} matching watch pages.")
+    if not previous_count:
+        raise RuntimeError("HMT .in catalog scan completed without any product links.")
+    print(f"HMT .in catalog: scanned {previous_count} unique product links; found {len(candidates)} matching watch pages.")
     found: dict[str, bool] = {}
     for url, fallback_name in candidates.items():
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
@@ -167,11 +195,12 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
             raise RuntimeError(f"Could not determine stock status for {title!r} on hmtwatches.in.")
         found[HMT_IN_PREFIX + title] = available
     if not found:
-        print("No matching watched products were found in the hmtwatches.in catalog.")
-    else:
-        print(f"Recognized {len(found)} watched products on hmtwatches.in.")
+        raise RuntimeError(
+            "HMT .in catalog loaded product links, but none matched the configured Kohinoor Quartz, "
+            "Sangam MGSS 05, or Inox Gold IGSS 05 Yellow models. Keeping previous state."
+        )
+    print(f"Recognized {len(found)} watched products on hmtwatches.in.")
     return found
-
 
 def collect_watch_stock() -> dict[str, bool]:
     result: dict[str, bool] = {}
