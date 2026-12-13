@@ -6,14 +6,22 @@ token = os.environ.get("TELEGRAM_BOT_TOKEN")
 if not token:
     sys.exit("Set TELEGRAM_BOT_TOKEN in this terminal first.")
 
-response = requests.get(
-    f"https://api.telegram.org/bot{token}/getUpdates",
-    timeout=20,
-)
-response.raise_for_status()
-payload = response.json()
+try:
+    response = requests.get(
+        f"https://api.telegram.org/bot{token}/getUpdates",
+        timeout=20,
+    )
+except requests.RequestException:
+    sys.exit("Telegram request failed; details are hidden to protect the bot token.")
+
+if response.status_code != 200:
+    sys.exit(f"Telegram API returned HTTP {response.status_code}; response hidden.")
+try:
+    payload = response.json()
+except ValueError:
+    sys.exit("Telegram returned an unreadable response; details hidden.")
 if not payload.get("ok"):
-    sys.exit(f"Telegram API error: {payload}")
+    sys.exit("Telegram could not provide updates. Check the bot token and try again.")
 
 chats = {}
 for update in payload.get("result", []):
