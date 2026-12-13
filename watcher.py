@@ -97,7 +97,7 @@ HMT_IN_CARDS = r"""
     }
     const text = norm(card?.innerText);
     const imageName = card?.querySelector("img[alt]")?.alt || "";
-    const titleMatch = text.match(/HMT\\s+(?:Kohinoor\\s+Quartz(?:\\s+B1)?(?:\\s+[A-Za-z]+){0,3}|Sangam\\s+MGSS\\s+05(?![A-Z])(?:\\s+[A-Za-z]+){0,2}|Inox\\s+Gold\\s+IGSS\\s+05\\s+Yellow)/i);
+    const titleMatch = text.match(/HMT\s+(?:Kohinoor\s+Quartz(?:\s+B1)?(?:\s+[A-Za-z]+){0,3}|Sangam\s+MGSS\s+05(?![A-Z])(?:\s+[A-Za-z]+){0,2}|Inox\s+Gold\s+IGSS\s+05\s+Yellow)/i);
     const name = norm(imageName || link.getAttribute("aria-label") || link.title || link.innerText || titleMatch?.[0]);
     items.push({ href, name, text });
   }
