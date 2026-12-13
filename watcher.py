@@ -13,6 +13,11 @@ PAGE_URL = "https://www.hmtwatches.store/search/kohinoor"
 STATE_FILE = Path(os.environ.get("STATE_FILE", "data/state.json"))
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
+USER_AGENT = os.environ.get(
+    "HMT_USER_AGENT",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+)
 
 CARD_SCAN = r"""
 () => {
@@ -67,7 +72,8 @@ def collect_quartz_stock() -> dict[str, bool]:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         try:
-            page = browser.new_page()
+            context = browser.new_context(user_agent=USER_AGENT)
+            page = context.new_page()
             page.goto(PAGE_URL, wait_until="domcontentloaded", timeout=60000)
             page.locator("body").wait_for(state="visible", timeout=30000)
 
