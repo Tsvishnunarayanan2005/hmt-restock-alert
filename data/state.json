@@ -1,5 +1,6 @@
 {
   "initialized": true,
-  "hmtwatches_in_initialized": true,
+  "hmtwatches_in_initialized": false,
+  "hmtwatches_in_model_count": 0,
   "available": []
 }
