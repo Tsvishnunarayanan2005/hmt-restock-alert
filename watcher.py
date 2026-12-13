@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import json
+import os
+import re
+from pathlib import Path
+
+import requests
+from playwright.sync_api import sync_playwright
+
+PAGE_URL = "https://www.hmtwatches.store/search/kohinoor"
+STATE_FILE = Path(os.environ.get("STATE_FILE", "data/state.json"))
+TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
+
+CARD_SCAN = r"""
+() => {
+  const stockWords = /sold\s*out|soldout|out\s*of\s*stock|add\s*to\s*cart|buy\s*now|in\s*stock|available|choose\s*options/i;
+  const images = Array.from(document.querySelectorAll("img[alt]"))
+    .filter(img => /hmt\s+kohinoor/i.test(img.alt || ""));
+  const products = new Map();
+
+  for (const image of images) {
+    const name = (image.alt || "").replace(/\s+/g, " ").trim();
+    if (!/quartz/i.test(name) || /automatic/i.test(name)) continue;
+
+    let node = image.parentElement;
+    let cardText = "";
+    for (let depth = 0; node && depth < 9; depth++, node = node.parentElement) {
+      const text = (node.innerText || "").replace(/\s+/g, " ").trim();
+      const productCount = (text.match(/HMT\s+Kohinoor/gi) || []).length;
+      if (text.length < 700 && productCount === 1 && /₹\s*[\d,]+/.test(text) && stockWords.test(text)) {
+        cardText = text;
+        break;
+      }
+    }
+
+    if (!cardText) {
+      let fallback = image.parentElement;
+      for (let depth = 0; fallback && depth < 7; depth++, fallback = fallback.parentElement) {
+        const text = (fallback.innerText || "").replace(/\s+/g, " ").trim();
+        const productCount = (text.match(/HMT\s+Kohinoor/gi) || []).length;
+        if (text.length < 500 && productCount === 1 && /₹\s*[\d,]+/.test(text)) {
+          cardText = text;
+          break;
+        }
+      }
+    }
+
+    const lower = cardText.toLowerCase();
+    let status = "unknown";
+    if (/sold\s*out|soldout|out\s*of\s*stock|unavailable/.test(lower)) status = "out";
+    else if (/add\s*to\s*cart|buy\s*now|in\s*stock|available|choose\s*options/.test(lower)) status = "in";
+
+    const key = name.toLowerCase();
+    const prior = products.get(key);
+    if (!prior || prior.status === "unknown") {
+      products.set(key, { name, status });
+    }
+  }
+  return Array.from(products.values());
+}
+"""
+
+def collect_quartz_stock() -> dict[str, bool]:
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        page = browser.new_page()
+        page.goto(PAGE_URL, wait_until="domcontentloaded", timeout=60000)
+        page.locator("body").wait_for(state="visible", timeout=30000)
+
+        # HMT may keep an "In Stock" filter active. Remove it so sold-out and
+        # available Quartz models are both visible to the checker.
+        remove_filter = page.get_by_role("button", name=re.compile(r"Remove\s+In\s+Stock", re.I))
+        if remove_filter.count():
+            remove_filter.first.click(timeout=15000)
+            page.wait_for_load_state("domcontentloaded", timeout=30000)
+
+        page.get_by_text(re.compile(r"\d+\s+Results?\s+found", re.I)).wait_for(timeout=30000)
+        products = page.evaluate(CARD_SCAN)
+        browser.close()
+
+    if not products:
+        raise RuntimeError("No Kohinoor Quartz product cards were recognized; keeping the previous state.")
+
+    result: dict[str, bool] = {}
+    unknown: list[str] = []
+    for product in products:
+        name = product.get("name", "").strip()
+        status = product.get("status")
+        if not name or not re.search(r"quartz", name, re.I) or re.search(r"automatic", name, re.I):
+            continue
+        if status == "in":
+            result[name] = True
+        elif status == "out":
+            result[name] = False
+        else:
+            unknown.append(name)
+
+    if unknown:
+        raise RuntimeError(
+            "Could not determine stock status for: " + ", ".join(unknown) +
+            ". Keeping the previous state to avoid a false alert."
+        )
+    if not result:
+        raise RuntimeError("No Quartz Kohinoor models were recognized; keeping the previous state.")
+    return result
+
+def send_telegram(text: str) -> None:
+    if not TOKEN or not CHAT_ID:
+        raise RuntimeError("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as environment variables.")
+    response = requests.post(
+        f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+        data={"chat_id": CHAT_ID, "text": text, "disable_web_page_preview": True},
+        timeout=30,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not payload.get("ok"):
+        raise RuntimeError(f"Telegram API error: {payload.get('description', 'unknown error')}")
+
+def main() -> None:
+    current = collect_quartz_stock()
+    current_available = sorted(name for name, available in current.items() if available)
+
+    if STATE_FILE.exists():
+        previous_data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        previous_available = set(previous_data.get("available", []))
+        initialized = bool(previous_data.get("initialized"))
+    else:
+        previous_available = set()
+        initialized = False
+
+    # First run is a baseline so an already-available watch does not look like a restock.
+    if initialized:
+        newly_available = sorted(set(current_available) - previous_available)
+        if newly_available:
+            lines = "\n".join(f"• {name}" for name in newly_available)
+            send_telegram(
+                "HMT Kohinoor Quartz restock alert\n\n"
+                + lines
+                + f"\n\nCheck availability: {PAGE_URL}"
+            )
+
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    state = {"initialized": True, "available": current_available}
+    new_text = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
+    old_text = STATE_FILE.read_text(encoding="utf-8") if STATE_FILE.exists() else ""
+    if old_text != new_text:
+        STATE_FILE.write_text(new_text, encoding="utf-8")
+        print("Availability state updated.")
+    else:
+        print("No availability changes.")
+    print(f"Recognized {len(current)} Quartz models; {len(current_available)} currently available.")
+
+if __name__ == "__main__":
+    main()
