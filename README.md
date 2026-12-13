@@ -1,6 +1,6 @@
 # HMT Kohinoor Restock Alert
 
-Checks HMT Kohinoor Quartz, Sangam models across their color variants, and HMT Inox Gold IGSS 05 Yellow once an hour. It sends a Telegram message when a watched model changes from sold out to available. Automatic models are excluded.
+Checks HMT Kohinoor Quartz, HMT Sangam MGSS 05 across its color variants, and HMT Inox Gold IGSS 05 Yellow once an hour. It sends a Telegram message when a watched model changes from sold out to available. Automatic models are excluded.
 
 ## Where it runs
 
