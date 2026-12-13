@@ -118,6 +118,9 @@ def is_hmt_in_target(name: str) -> bool:
 def collect_hmt_in_stock(page) -> dict[str, bool]:
     page.goto(HMT_IN_CATALOG, wait_until="domcontentloaded", timeout=60000)
     page.locator("body").wait_for(state="visible", timeout=30000)
+    page.locator('a[href*="/product-"], a[href*="/product_overview"]').first.wait_for(
+        state="attached", timeout=30000
+    )
     candidates: dict[str, str] = {}
     previous_count = -1
     for _ in range(60):
