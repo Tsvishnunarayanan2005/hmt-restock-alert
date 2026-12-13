@@ -150,6 +150,9 @@ def send_telegram(text: str) -> None:
         raise RuntimeError("Telegram rejected the alert; response details hidden.")
 
 def main() -> None:
+    if os.environ.get("TELEGRAM_TEST", "").strip().lower() in {"1", "true", "yes"}:
+        send_telegram("✅ HMT restock checker test: Telegram notifications are connected.")
+        print("Telegram test message sent.")
     current = collect_watch_stock()
     current_available = sorted(name for name, available in current.items() if available)
 
