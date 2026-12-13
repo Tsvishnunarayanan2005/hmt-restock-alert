@@ -79,6 +79,23 @@ def is_watched_product(name: str, scope: str) -> bool:
 
 HMT_IN_CATALOG = "https://www.hmtwatches.in/watches"
 HMT_IN_PREFIX = "[hmtwatches.in] "
+HMT_IN_KNOWN_PRODUCTS = {
+    "HMT Kohinoor Quartz B1 Black": "https://www.hmtwatches.in/product-1153-hmt-kohinoor-quartz-b1-black",
+    "HMT Kohinoor Quartz B1 Silver": "https://www.hmtwatches.in/product-1148-hmt-kohinoor-quartz-b1-silver",
+    "HMT Kohinoor Quartz B1 Dark Blue Matte": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6Iko1S2duSkJDeXIxZkM1emFOSm1qVEE9PSIsInZhbHVlIjoicGE1MzVHN1Zxc3NSTjBnVzM4UWtkZz09IiwibWFjIjoiNzlkOWViODQ4ODFmZmM5MzkxY2QyNWQ2MTgxZTQ3OTljMjE1MWQ2MzFiYTY4YTM1Y2FmNmRiMzU0NzIwNzNjOCIsInRhZyI6IiJ9",
+    "HMT Kohinoor Quartz B1 Green (HQ)": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6Ik4zaGpLS2I4RVd6OURWVWphU2JNRlE9PSIsInZhbHVlIjoiczlKOE9sdC9YaGNESlRjclIzd3Zqdz09IiwibWFjIjoiMTA5NDQ0NjVhNzk1MTIzZGQ5ODA5Nzg3ZTAzZWY0YmFmNTBiYTEwNDIzN2MwYTk3NTk3YjI5YzQ3NjU5ZDFhOSIsInRhZyI6IiJ9",
+    "HMT Kohinoor Quartz B1 Grey": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6Ik1PZWpIbmo4VmZNdjdvOUdFZUZKeFE9PSIsInZhbHVlIjoiWWVSY0RibFB6V0gvUi9FckdIelIzQT09IiwibWFjIjoiZDgxODNMWY2NThhY2JjMTlmNTg5YzQyM2NjOTY3NDE2NmI4MjJmMDMyNGUyZmMxNTdjN2RmY2NlMWVkZTNjZSIsInRhZyI6IiJ9",
+    "HMT Kohinoor Quartz B1 Yellow": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6Ik4zaGpLS2I4RVd6OURWVWphU2JNRlE9PSIsInZhbHVlIjoiczlKOE9sdC9YaGNESlRjclIzd3Zqdz09IiwibWFjIjoiMTA5NDQ0NjVhNzk1MTIzZGQ5ODA5Nzg3ZTAzZWY0YmFmNTBiYTEwNDIzN2MwYTk3NTk3YjI5YzQ3NjU5ZDFhOSIsInRhZyI6IiJ9",
+    "HMT Kohinoor Quartz B1 Maroon": "https://www.hmtwatches.in/product-1098-hmt-kohinoor-quartz-b1-maroon",
+    "HMT Kohinoor Quartz B1 Dark Blue Sunray": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6Ik1kSEdDSElwTDFBUk5xSnRoanB2MHc9PSIsInZhbHVlIjoiSSs1ZDlpN1ViQU02RStqem1wWjViQT09IiwibWFjIjoiNmRmMjgwYzU0ODMzN2M1ZWVlNjRjNjFiMjRmMTZlNjRmODY0MDc5NmQzZTE0YzU2OGMxNTk2M2U2NjAyZWJjNSIsInRhZyI6IiJ9",
+    "HMT Kohinoor Quartz B1 Light Blue Sunray": "https://www.hmtwatches.in/product-1108-hmt-kohinoor-quartz-b1-light-blue-sunray",
+    "HMT Kohinoor Quartz B1 Pink Sunray": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6IktuYndmc2wyNWtSZVM3aDUwbTFDV2c9PSIsInZhbHVlIjoiN3VZZ1VoQjlPaGhvYmRuckVBUS9udz09IiwibWFjIjoiZGI1MGZmNTE0ZDMwZjhjMzEyZDI4YzIyNTUyY2U3OWVmYWExNDEzODhlZWUyZjZiMTYxNDYyMTlmODVjZTc5ZCIsInRhZyI6IiJ9",
+    "HMT Sangam MGSS 05 Blue": "https://www.hmtwatches.in/product-243-hmt-sangam-mgss-05-blue",
+    "HMT Sangam MGSS 05 Yellow": "https://www.hmtwatches.in/product-1044-hmt-sangam-mgss-05-yellow",
+    "HMT Sangam MGSS 05 Grey": "https://hmtwatches.in/product_overview?id=eyJpdiI6IlNRMmZwMmJzQmpwcDNwQ3lpOHlmRVE9PSIsInZhbHVlIjoiUlZpMXJtSUN6MXhhQTdJc1dzSER1UT09IiwibWFjIjoiODFhMTE5MDQ1MGZhN2I4Yzg2NzYyN2I1ZWM3OTJlNDJkNTIwNWFlOGI1NGFmOTdhODcwZmY4NGY0MmYyMDA4NSIsInRhZyI6IiJ9",
+    "HMT Sangam MGSS 05 Maroon": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6Ijhtc2d0alJRbDM0QW9PMCtkM3ZyZlE9PSIsInZhbHVlIjoiK2E5RDNvS0pTQytyMWphcFlucjROQT09IiwibWFjIjoiYWU4NTMxYTU0MmY1NTkyZGE1YzZhMTUyYTkyOWJiNzY0OTFmN2FhMGM0NzVmNWNmZTJlMmMxNDc5MDU5Y2NjYyIsInRhZyI6IiJ9",
+    "HMT Sangam MGSS 05 White": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6IjFyaFdqMnZDSUd0WWVrZGRxeE1iMXc9PSIsInZhbHVlIjoieDFNTWFkN3B3TzFlMlJibGhnME1DUT09IiwibWFjIjoiOWRhYzc4NzgyYTU5ZTY3YmNjZDM3MzcxN2Y1OTBmNTY2MDY1YzNlZDY4OWE4MGZjZmU1MzVhYjYwODI5MThmMiIsInRhZyI6IiJ9",
+}
 
 HMT_IN_LINK_SELECTOR = 'a[href*="/product-"], a[href*="/product_overview"]'
 HMT_IN_CARDS = r"""
@@ -169,7 +186,6 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
             name = item.get("name", "").strip()
             if is_hmt_in_target(name):
                 candidates[item["href"]] = name
-                print(f"HMT .in target candidate: {name!r} ({item['href']})")
         if len(items) == previous_count:
             break
         previous_count = len(items)
@@ -188,7 +204,11 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
 
     if not previous_count:
         raise RuntimeError("HMT .in catalog scan completed without any product links.")
-    print(f"HMT .in catalog: scanned {previous_count} unique product links; found {len(candidates)} matching watch pages.")
+    for url, name in HMT_IN_KNOWN_PRODUCTS.items():
+        candidates.setdefault(url, name)
+    print(f"HMT .in catalog: scanned {previous_count} unique product links; checking {len(candidates)} matching and confirmed product pages.")
+    for url, name in candidates.items():
+        print(f"HMT .in target candidate: {name!r} ({url})")
     found: dict[str, bool] = {}
     for url, fallback_name in candidates.items():
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
