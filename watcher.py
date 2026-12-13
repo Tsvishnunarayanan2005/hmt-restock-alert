@@ -204,7 +204,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
 
     if not previous_count:
         raise RuntimeError("HMT .in catalog scan completed without any product links.")
-    for url, name in HMT_IN_KNOWN_PRODUCTS.items():
+    for name, url in HMT_IN_KNOWN_PRODUCTS.items():
         candidates.setdefault(url, name)
     print(f"HMT .in catalog: scanned {previous_count} unique product links; checking {len(candidates)} matching and confirmed product pages.")
     for url, name in candidates.items():
