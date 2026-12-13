@@ -84,7 +84,7 @@ HMT_IN_LINK_SELECTOR = 'a[href*="/product-"], a[href*="/product_overview"]'
 HMT_IN_CARDS = r"""
 links => {
   const norm = value => (value || "").replace(/\s+/g, " ").trim();
-  const targetTitle = /HMT\s+(?:Kohinoor\s+Quartz(?:\s+B1)?(?:\s+[A-Za-z]+){0,3}|Sangam\s+MGSS\s+05(?![A-Z])(?:\s+[A-Za-z]+){0,2}|Inox\s+Gold\s+IGSS\s+05\s+Yellow)/i;
+  const targetTitle = /HMT\s+(?:Kohinoor\s+Quartz(?:\s+B1)?(?:\s+[A-Za-z]+){0,6}|Sangam\s+MGSS\s+05(?![A-Z0-9])(?:\s+[A-Za-z]+){0,3}|Inox\s+Gold\s+IGSS\s+05\s+Yellow)/i;
   const seen = new Set();
   const items = [];
   for (const link of links) {
@@ -108,7 +108,21 @@ links => {
       norm(link.innerText),
       norm(text.match(targetTitle)?.[0])
     ].filter(Boolean);
-    const name = labels.find(value => targetTitle.test(value)) || labels[0] || "";
+    const slug = new URL(href).pathname.split("/").pop().replace(/^product-\d+-/, "");
+    const slugIsSangam05A = /(?:^|-)sangam-mgss-05a(?:-|$)/i.test(slug);
+    const slugWords = slug.replace(/-/g, " ").replace(/\b\w+/g, word => {
+      const lower = word.toLowerCase();
+      if (["hmt", "mgss", "igss", "b1"].includes(lower)) return lower.toUpperCase();
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    });
+    const slugIsTarget = /hmt kohinoor quartz|hmt sangam mgss 05(?:\s|$)|hmt inox gold igss 05 yellow/i.test(slugWords);
+    if (slugIsSangam05A) {
+      items.push({ href, name: "", text });
+      continue;
+    }
+    const name = slugIsTarget
+      ? slugWords
+      : (labels.find(value => targetTitle.test(value)) || labels[0] || "");
     items.push({ href, name, text });
   }
   return items;
@@ -116,7 +130,7 @@ links => {
 """
 
 def is_hmt_in_target(name: str) -> bool:
-    if re.search(r"automatic", name, re.I):
+    if re.search(r"automatic|sangam\s+mgss\s+05a(?:\s|$)", name, re.I):
         return False
     return bool(
         re.search(r"hmt\s+kohinoor\s+quartz", name, re.I)
@@ -185,7 +199,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
             title = page.locator("h1").first.inner_text(timeout=3000).strip()
         except PlaywrightTimeoutError:
             title = fallback_name
-        if not is_hmt_in_target(title):
+        if not is_hmt_in_target(title) or (is_hmt_in_target(fallback_name) and len(fallback_name) > len(title)):
             title = fallback_name
         lower = body.lower()
         if re.search(r"out\s+of\s+stock|sold\s*out|coming\s+soon|notify\s+me", lower):
