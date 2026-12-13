@@ -28,7 +28,7 @@ CARD_SCAN = r"""
   const stockWords = /sold\s*out|soldout|out\s*of\s*stock|add\s*to\s*cart|buy\s*now|in\s*stock|available|choose\s*options/i;
   const patterns = {
     kohinoor: { alt: /hmt\s+kohinoor/i, title: /hmt\s+kohinoor/gi },
-    sangam: { alt: /hmt\s+sangam/i, title: /hmt\s+sangam/gi },
+    sangam: { alt: /hmt\s+sangam\s+mgss\s+05/i, title: /hmt\s+sangam\s+mgss\s+05/gi },
     inox_yellow: { alt: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/i, title: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/gi }
   };
   const pattern = patterns[scope];
@@ -70,7 +70,7 @@ def is_watched_product(name: str, scope: str) -> bool:
     if scope == "kohinoor":
         return bool(re.search(r"hmt\s+kohinoor", name, re.I) and re.search(r"quartz", name, re.I))
     if scope == "sangam":
-        return bool(re.search(r"hmt\s+sangam", name, re.I))
+        return bool(re.search(r"hmt\s+sangam\s+mgss\s+05", name, re.I))
     if scope == "inox_yellow":
         return bool(re.search(r"hmt\s+inox\s+gold\s+igss\s+05\s+yellow", name, re.I))
     return False
