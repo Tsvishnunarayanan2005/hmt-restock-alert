@@ -139,7 +139,14 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         }""")
         if not clicked:
             break
-        page.wait_for_timeout(500)
+        try:
+            page.wait_for_function(
+                """previous => new Set(Array.from(document.querySelectorAll('a[href*="/product-"], a[href*="/product_overview"]')).map(a => a.href)).size > previous""",
+                len(items),
+                timeout=10000,
+            )
+        except PlaywrightTimeoutError:
+            break
 
     found: dict[str, bool] = {}
     for url, fallback_name in candidates.items():
