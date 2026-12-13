@@ -165,7 +165,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
             load_more.click(timeout=10000)
             page.wait_for_function(
                 """({selector, previous}) => new Set(Array.from(document.querySelectorAll(selector)).map(a => a.href)).size > previous""",
-                {"selector": HMT_IN_LINK_SELECTOR, "previous": len(items)},
+                arg={"selector": HMT_IN_LINK_SELECTOR, "previous": len(items)},
                 timeout=10000,
             )
         except PlaywrightTimeoutError:
