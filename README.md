@@ -1,6 +1,6 @@
 # HMT Kohinoor Restock Alert
 
-Checks the official HMT Kohinoor search page once an hour and sends a Telegram message when a Quartz model changes from sold out to available. The automatic model is excluded.
+Checks HMT Kohinoor Quartz, Sangam models across their color variants, and HMT Inox Gold IGSS 05 Yellow once an hour. It sends a Telegram message when a watched model changes from sold out to available. Automatic models are excluded.
 
 ## Where it runs
 
@@ -21,7 +21,7 @@ The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone d
 
 ## Alerts and state
 
-The monitor alerts only on a new in-stock transition for a Quartz model. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
+The monitor alerts only on a new in-stock transition for a watched model. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
 
 If HMT changes its page layout or blocks automated access, the workflow will fail safely and will not send a false restock alert. Review the run log under **Actions**.
 
