@@ -9,11 +9,10 @@ The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone d
 ## One-time setup
 
 1. In Telegram, open your bot and send `/start`.
-2. Get the chat ID on your Windows PC:
+2. Get your chat ID on your Windows PC:
    - Install dependencies: `python -m pip install -r requirements.txt`
-   - In PowerShell, set the token for this terminal: `$env:TELEGRAM_BOT_TOKEN="your-token"`
-   - Run: `python get_chat_id.py`
-   - Copy the numeric chat ID it prints. Do not share or commit the bot token.
+   - Run `python get_chat_id.py`. It asks for your bot token with hidden input; the token is not saved or printed.
+   - Copy the numeric chat ID it prints.
 3. In this repository, go to **Settings → Secrets and variables → Actions → New repository secret** and add:
    - `TELEGRAM_BOT_TOKEN`: the token from BotFather
    - `TELEGRAM_CHAT_ID`: the numeric chat ID from step 2
@@ -25,6 +24,8 @@ The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone d
 The monitor alerts only on a new in-stock transition for a Quartz model. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
 
 If HMT changes its page layout or blocks automated access, the workflow will fail safely and will not send a false restock alert. Review the run log under **Actions**.
+
+The GitHub Action runs the checker in the cloud; it does not switch execution between your laptop and phone. Both devices can receive the Telegram alert.
 
 ## Local manual run
 
