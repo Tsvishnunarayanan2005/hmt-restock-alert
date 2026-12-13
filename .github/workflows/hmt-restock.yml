@@ -24,14 +24,19 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           python -m playwright install --with-deps chromium
-      - name: Check HMT access with curl
+      - name: Check HMT search pages with curl
         env:
           HMT_USER_AGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         run: |
-          status="$(curl -sSL --max-time 30 -A "$HMT_USER_AGENT" -o /dev/null -w "%{http_code}" https://www.hmtwatches.store/search/kohinoor)"
-          echo "HMT response status: $status"
-          test "$status" = "200"
-      - name: Check HMT Quartz stock and send alert if newly available
+          for url in \
+            https://www.hmtwatches.store/search/kohinoor \
+            https://www.hmtwatches.store/search/sangam \
+            https://www.hmtwatches.store/search/igss%2005%20yellow; do
+            status="$(curl -sSL --max-time 30 -A "$HMT_USER_AGENT" -o /dev/null -w "%{http_code}" "$url")"
+            echo "HMT response status for $url: $status"
+            test "$status" = "200"
+          done
+      - name: Check watched HMT stock and send alert if newly available
         run: python watcher.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
