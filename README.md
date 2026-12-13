@@ -4,7 +4,7 @@ Checks the watched non-automatic HMT Kohinoor Quartz models, Sangam MGSS 05 colo
 
 ## Where it runs
 
-The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone do not need to stay on; Telegram can deliver the alert to both. It checks at 10:00 AM and 11:30 AM IST daily through January 12, 2027 (30 days from setup). The repository is public, so the source and saved stock snapshot are public. The Telegram bot token is only read from an Actions secret and must never be committed.
+The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone do not need to stay on; Telegram can deliver the alert to both. It checks hourly and increases to every 10 minutes from 10:00 AM to 11:30 AM IST, every day until you disable the workflow. The repository is public, so the source and saved stock snapshot are public. The Telegram bot token is only read from an Actions secret and must never be committed.
 
 ## One-time setup
 
@@ -17,7 +17,7 @@ The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone d
    - `TELEGRAM_BOT_TOKEN`: the token from BotFather
    - `TELEGRAM_CHAT_ID`: the numeric chat ID from step 2
 4. Go to **Actions → HMT Kohinoor Restock Alert → Run workflow** once. This records the current stock as the baseline; it does not send an alert for watches that are already available.
-5. The workflow checks both official HMT sites at 10:00 AM and 11:30 AM IST daily through January 12, 2027. GitHub may start scheduled runs a little after the requested time.
+5. The workflow checks hourly throughout the day and every 10 minutes from 10:00 AM through 11:30 AM IST. GitHub may start scheduled runs a little after the requested time. It continues until you disable the workflow.
 
 ## Alerts and state
 
@@ -29,4 +29,4 @@ The GitHub Action runs the checker in the cloud; it does not switch execution be
 
 ## Local manual run
 
-With Python installed, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your terminal, then run `python watcher.py`. The twice-daily schedule is managed by GitHub Actions.
+With Python installed, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your terminal, then run `python watcher.py`. The hourly and 10-minute alert-window schedule is managed by GitHub Actions.
