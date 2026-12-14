@@ -2,10 +2,13 @@ name: HMT Kohinoor Restock Alert
 
 on:
   schedule:
-    - cron: "31 0-3,6-23 * * *" # Hourly at :01 IST, outside the alert window
-    - cron: "31,41,51 4 * * *" # 10:01, 10:11, 10:21 AM IST
-    - cron: "1,11,21,31,41,51 5 * * *" # 10:31 through 11:21 AM IST
-    - cron: "1 6 * * *" # 11:31 AM IST
+    # Daily in India, including weekends.
+    - cron: "10 0-9,12-23 * * *"
+      timezone: "Asia/Kolkata"
+    - cron: "*/10 10 * * *"
+      timezone: "Asia/Kolkata"
+    - cron: "0,10,20,30 11 * * *"
+      timezone: "Asia/Kolkata"
   workflow_dispatch:
     inputs:
       test_telegram:
