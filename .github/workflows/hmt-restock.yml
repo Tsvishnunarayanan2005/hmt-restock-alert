@@ -2,10 +2,10 @@ name: HMT Kohinoor Restock Alert
 
 on:
   schedule:
-    - cron: "30 0-3,6-23 * * *" # Hourly at :00 IST, outside the alert window
-    - cron: "30,40,50 4 * * *" # 10:00, 10:10, 10:20 AM IST
-    - cron: "0,10,20,30,40,50 5 * * *" # 10:30 through 11:20 AM IST
-    - cron: "0 6 * * *" # 11:30 AM IST
+    - cron: "31 0-3,6-23 * * *" # Hourly at :01 IST, outside the alert window
+    - cron: "31,41,51 4 * * *" # 10:01, 10:11, 10:21 AM IST
+    - cron: "1,11,21,31,41,51 5 * * *" # 10:31 through 11:21 AM IST
+    - cron: "1 6 * * *" # 11:31 AM IST
   workflow_dispatch:
     inputs:
       test_telegram:
