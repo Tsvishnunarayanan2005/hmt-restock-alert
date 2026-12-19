@@ -1,6 +1,6 @@
 # HMT Kohinoor Restock Alert
 
-Checks the watched non-automatic HMT Kohinoor Quartz models, Sangam MGSS 05 color variants, and HMT Inox Gold IGSS 05 Yellow on both hmtwatches.store and hmtwatches.in. It sends a Telegram message when a watched model changes from sold out to available.
+Checks the watched non-automatic HMT Kohinoor Quartz models, Sangam MGSS 05 color variants, HMT Inox Gold IGSS 05 Yellow, and Tareeq Quartz Sunray Blue and Turquoise Blue on hmtwatches.store and hmtwatches.in. It sends a Telegram message when a watched model changes from sold out to available.
 
 ## Where it runs
 
@@ -23,7 +23,7 @@ A single cron-job.org job dispatches the GitHub Actions checker every 3 minutes,
 
 The monitor alerts only on a new in-stock transition for a watched model. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
 
-On hmtwatches.in, the checker scans the watches catalog and loads additional products with **Load More**. That catalog includes the **NEWLY LISTED** section, so matching Kohinoor Quartz, Sangam MGSS 05, or Inox Gold IGSS 05 Yellow listings are included. It ignores unrelated new models. “Coming Soon” is treated as unavailable; a listing alone does not trigger an in-stock alert. If HMT changes its page layout, a watched product is not listed there, or automated access fails, that site may not yield a status; review the run log under **Actions**. The hmtwatches.store search checks are retained.
+On hmtwatches.in, the checker scans the watches catalog and loads additional products with **Load More**. That catalog includes the **NEWLY LISTED** section, so matching Kohinoor Quartz, Sangam MGSS 05, Inox Gold IGSS 05 Yellow, and Tareeq Quartz listings are included. It ignores unrelated new models. “Coming Soon” is treated as unavailable; a listing alone does not trigger an in-stock alert. If HMT changes its page layout, a watched product is not listed there, or automated access fails, that site may not yield a status; review the run log under **Actions**. The hmtwatches.store search checks are retained.
 
 The GitHub Action runs the checker in the cloud; it does not switch execution between your laptop and phone. Both devices can receive the Telegram alert.
 
