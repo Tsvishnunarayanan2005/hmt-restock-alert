@@ -165,7 +165,77 @@ def is_hmt_in_target(name: str) -> bool:
     )
 
 
-def collect_hmt_in_stock(page) -> dict[str, bool]:
+def extract_hmt_in_stock_count(page) -> int | None:
+    script_blocks = page.locator("script:not([src])").all_text_contents()
+    quantities = set()
+    for script in script_blocks:
+        if "prodInStock" not in script:
+            continue
+        quantities.update(
+            int(value)
+            for value in re.findall(
+                r"\bvar\s+prodQty\s*=\s*(?:parseInt\(\s*)?[\"']?(\d+)",
+                script,
+                re.I,
+            )
+        )
+    if len(quantities) == 1:
+        return quantities.pop()
+    return None
+
+
+def extract_hmt_store_stock_count(page, expected_sku: str) -> int | None:
+    payload_node = page.locator("#__NEXT_DATA__")
+    if not payload_node.count():
+        return None
+    payload_text = payload_node.text_content()
+    if not payload_text:
+        return None
+    try:
+        decoded = json.loads(payload_text)
+    except (TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(decoded, dict):
+        return None
+    props = decoded.get("props", {})
+    if not isinstance(props, dict):
+        return None
+    page_props = props.get("pageProps", {})
+    if not isinstance(page_props, dict) or page_props.get("sku") != expected_sku:
+        return None
+    catalog = page_props.get("catalog", {})
+    if not isinstance(catalog, dict):
+        return None
+    variants = catalog.get("variantsDetails", [])
+    if not isinstance(variants, list):
+        return None
+    variant = next(
+        (item for item in variants if isinstance(item, dict) and item.get("sku") == expected_sku),
+        None,
+    )
+    if not variant:
+        return None
+    attributes = variant.get("variantAttributes", {})
+    if not isinstance(attributes, dict):
+        return None
+    buying_options = attributes.get("buyingOptions", {})
+    if not isinstance(buying_options, dict):
+        return None
+    single_purchase = buying_options.get("singlePurchase", {})
+    if not isinstance(single_purchase, dict):
+        return None
+    availability = single_purchase.get("availability", {})
+    if not isinstance(availability, dict):
+        return None
+    value = availability.get("currentStock")
+    if type(value) is int and value >= 0:
+        return value
+    if isinstance(value, str) and re.fullmatch(r"\d+", value):
+        return int(value)
+    return None
+
+
+def collect_hmt_in_stock(page) -> tuple[dict[str, bool], dict[str, int]]:
     candidates: dict[str, str] = {}
     catalog_views = (
         ("catalog", HMT_IN_CATALOG),
@@ -230,6 +300,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
     for url, name in candidates.items():
         print(f"HMT .in target candidate: {name!r} ({url})")
     found: dict[str, bool] = {}
+    stock_counts: dict[str, int] = {}
     for url, fallback_name in candidates.items():
         page.goto(url, wait_until="domcontentloaded", timeout=60000)
         page.locator("body").wait_for(state="visible", timeout=30000)
@@ -255,7 +326,12 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         else:
             print(f"HMT .in stock status unavailable; status skipped for {title!r}.")
             continue
-        found[HMT_IN_PREFIX + title] = available
+        key = HMT_IN_PREFIX + title
+        found[key] = available
+        count = extract_hmt_in_stock_count(page)
+        if available and count is not None and count > 0:
+            stock_counts[key] = count
+            print(f"HMT .in reported quantity: {title!r} = {count}")
         print(f"HMT .in stock result: {title!r} = {'in stock' if available else 'out of stock'}")
     if not found:
         raise RuntimeError(
@@ -263,10 +339,11 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
             "Sangam MGSS 05, Inox Gold IGSS 05 Yellow, or Tareeq Quartz models. Keeping previous state."
         )
     print(f"Recognized {len(found)} watched products on hmtwatches.in.")
-    return found
+    return found, stock_counts
 
-def collect_watch_stock() -> dict[str, bool]:
+def collect_watch_stock() -> tuple[dict[str, bool], dict[str, int]]:
     result: dict[str, bool] = {}
+    stock_counts: dict[str, int] = {}
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         try:
@@ -324,23 +401,39 @@ def collect_watch_stock() -> dict[str, bool]:
                     title = page.locator("h1").first.inner_text(timeout=3000).strip()
                 except PlaywrightTimeoutError:
                     title = fallback_name
-                if not re.search(r"hmt\s+tareeq\s+quartz", title, re.I):
+                if (
+                    not re.search(r"hmt\s+tareeq\s+quartz", title, re.I)
+                    or not re.search(r"sunray\s+blue|turquoise\s+blue", title, re.I)
+                ):
                     title = fallback_name
                 lower = body.lower()
+                visible_status = None
                 if re.search(r"out\s+of\s+stock|sold\s*out|coming\s+soon|notify\s+me", lower):
-                    available = False
+                    visible_status = False
                 elif re.search(r"add\s+to\s+cart|buy\s+now|in\s+stock", lower):
-                    available = True
+                    visible_status = True
+                store_count = extract_hmt_store_stock_count(page, url.rsplit("/", 1)[-1])
+                if store_count is not None:
+                    available = store_count > 0
+                    if visible_status is not None and visible_status != available:
+                        raise RuntimeError(f"HMT .store stock quantity conflicts with the product page status for {title!r}; keeping previous state.")
+                    if available:
+                        stock_counts[title] = store_count
+                        print(f"HMT .store reported quantity: {title!r} = {store_count}")
+                elif visible_status is not None:
+                    available = visible_status
                 else:
                     raise RuntimeError(f"Could not determine stock status for HMT .store product {title!r}; keeping previous state.")
                 result[title] = available
                 print(f"HMT .store direct product result: {title!r} = {'in stock' if available else 'out of stock'}")
                 page.close()
             in_page = context.new_page()
-            result.update(collect_hmt_in_stock(in_page))
+            in_results, in_counts = collect_hmt_in_stock(in_page)
+            result.update(in_results)
+            stock_counts.update(in_counts)
         finally:
             browser.close()
-    return result
+    return result, stock_counts
 def send_telegram(text: str) -> None:
     if not TOKEN or not CHAT_ID:
         raise RuntimeError("Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID as environment variables.")
@@ -365,7 +458,7 @@ def main() -> None:
     if os.environ.get("TELEGRAM_TEST", "").strip().lower() in {"1", "true", "yes"}:
         send_telegram("✅ HMT restock checker test: Telegram notifications are connected.")
         print("Telegram test message sent.")
-    current = collect_watch_stock()
+    current, stock_counts = collect_watch_stock()
     current_available = sorted(name for name, available in current.items() if available)
 
     if STATE_FILE.exists():
@@ -387,7 +480,10 @@ def main() -> None:
         if not in_site_initialized:
             newly_available = [name for name in newly_available if not name.startswith(HMT_IN_PREFIX)]
         if newly_available:
-            lines = "\n".join(f"• {name}" for name in newly_available)
+            lines = "\n".join(
+                f"• {name} — Stock: {stock_counts[name]}" if name in stock_counts else f"• {name}"
+                for name in newly_available
+            )
             send_telegram(
                 "HMT watch restock alert\n\n"
                 + lines
