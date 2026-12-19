@@ -21,7 +21,7 @@ A single cron-job.org job dispatches the GitHub Actions checker every 3 minutes,
 
 ## Alerts and state
 
-The monitor alerts only on a new in-stock transition for a watched model. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
+The monitor alerts only on a new in-stock transition for a watched model. When a page exposes a numeric inventory field, restock alerts include that count as a snapshot from the check; it can change before you order. The checker reads the count from hmtwatches.in detail pages and from the two directly monitored Tareeq pages on hmtwatches.store. Other .store search results may still produce availability alerts without a quantity. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
 
 On hmtwatches.in, the checker scans the watches catalog and loads additional products with **Load More**. That catalog includes the **NEWLY LISTED** section, so matching Kohinoor Quartz, Sangam MGSS 05, Inox Gold IGSS 05 Yellow, and Tareeq Quartz listings are included. It ignores unrelated new models. “Coming Soon” is treated as unavailable; a listing alone does not trigger an in-stock alert. If HMT changes its page layout, a watched product is not listed there, or automated access fails, that site may not yield a status; review the run log under **Actions**. The hmtwatches.store search checks are retained.
 
