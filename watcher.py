@@ -13,6 +13,7 @@ WATCHES = {
     "kohinoor": "https://www.hmtwatches.store/search/kohinoor",
     "sangam": "https://www.hmtwatches.store/search/sangam",
     "inox_yellow": "https://www.hmtwatches.store/search/igss%2005%20yellow",
+
 }
 STATE_FILE = Path(os.environ.get("STATE_FILE", "data/state.json"))
 TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
@@ -29,7 +30,8 @@ CARD_SCAN = r"""
   const patterns = {
     kohinoor: { alt: /hmt\s+kohinoor/i, title: /hmt\s+kohinoor/gi },
     sangam: { alt: /hmt\s+sangam\s+mgss\s+05/i, title: /hmt\s+sangam\s+mgss\s+05/gi },
-    inox_yellow: { alt: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/i, title: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/gi }
+    inox_yellow: { alt: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/i, title: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/gi },
+
   };
   const pattern = patterns[scope];
   if (!pattern) return [];
@@ -75,7 +77,10 @@ def is_watched_product(name: str, scope: str) -> bool:
         return bool(re.search(r"hmt\s+inox\s+gold\s+igss\s+05\s+yellow", name, re.I))
     return False
 
-
+HMT_STORE_TAREEQ_PRODUCTS = {
+    "HMT Tareeq Quartz Sunray Blue": "https://www.hmtwatches.store/product/6a41455b-5f12-4ee9-bec2-185c45f1d569",
+    "HMT Tareeq Quartz Turquoise Blue": "https://www.hmtwatches.store/product/7281c42e-604a-4bd9-b011-066aa202eddd",
+}
 
 HMT_IN_CATALOG = "https://www.hmtwatches.in/watches"
 HMT_IN_NEW_LISTED = HMT_IN_CATALOG + "#menu2"
@@ -96,13 +101,15 @@ HMT_IN_KNOWN_PRODUCTS = {
     "HMT Sangam MGSS 05 Grey": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6InFVVWdRWHNsSU5IVDRya1ltclA2MEE9PSIsInZhbHVlIjoiQ01qZjdaTEhTK0E1M1QzVzRyVjA1Zz09IiwibWFjIjoiN2Y1Y2VjYWRmZmY2ZDM4Njc2NjdhYzRlN2IxYjAyOWY1MjYzOTMyZTQ5MThlZmZhNTZlYjQ5ODlmY2I0NzViNiIsInRhZyI6IiJ9",
     "HMT Sangam MGSS 05 Maroon": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6Ijhtc2d0alJRbDM0QW9PMCtkM3ZyZlE9PSIsInZhbHVlIjoiK2E5RDNvS0pTQytyMWphcFlucjROQT09IiwibWFjIjoiYWU4NTMxYTU0MmY1NTkyZGE1YzZhMTUyYTkyOWJiNzY0OTFmN2FhMGM0NzVmNWNmZTJlMmMxNDc5MDU5Y2NjYyIsInRhZyI6IiJ9",
     "HMT Sangam MGSS 05 White": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6IllidFYvdmR4bEVzRFUxTTRZcE9sNnc9PSIsInZhbHVlIjoiNTNpUStvZlh1eERva1pHMU5Qbkdqdz09IiwibWFjIjoiMzk2ZTBkZWY5MzNmZTIxMjQ3ZjJjOTJhMDJkZTBiZWNkMjkzYmY0Nzg5OWIwYmE5ZGI3M2M1YTg2YWEzYTQzMCIsInRhZyI6IiJ9",
+    "HMT Tareeq Quartz Sunray Blue": "https://www.hmtwatches.in/product-687-hmt-tareeq-quartz-sunray-blue",
+    "HMT Tareeq Quartz Turquoise Blue": "https://www.hmtwatches.in/product-686-hmt-tareeq-quartz-turquoise-blue",
 }
 
 HMT_IN_LINK_SELECTOR = 'a[href*="/product-"], a[href*="/product_overview"]'
 HMT_IN_CARDS = r"""
 links => {
   const norm = value => (value || "").replace(/\s+/g, " ").trim();
-  const targetTitle = /HMT\s+(?:Kohinoor\s+Quartz(?:\s+B1)?(?:\s+[A-Za-z]+){0,6}|Sangam\s+MGSS\s+05(?![A-Z0-9])(?:\s+[A-Za-z]+){0,3}|Inox\s+Gold\s+IGSS\s+05\s+Yellow)/i;
+  const targetTitle = /HMT\s+(?:Kohinoor\s+Quartz(?:\s+B1)?(?:\s+[A-Za-z]+){0,6}|Sangam\s+MGSS\s+05(?![A-Z0-9])(?:\s+[A-Za-z]+){0,3}|Inox\s+Gold\s+IGSS\s+05\s+Yellow|Tareeq\s+Quartz(?:\s+[A-Za-z]+){0,3})/i;
   const seen = new Set();
   const items = [];
   for (const link of links) {
@@ -133,7 +140,7 @@ links => {
       if (["hmt", "mgss", "igss", "b1"].includes(lower)) return lower.toUpperCase();
       return word.charAt(0).toUpperCase() + word.slice(1);
     });
-    const slugIsTarget = /hmt kohinoor quartz|hmt sangam mgss 05(?:\s|$)|hmt inox gold igss 05 yellow/i.test(slugWords);
+    const slugIsTarget = /hmt kohinoor quartz|hmt sangam mgss 05(?:\s|$)|hmt inox gold igss 05 yellow|hmt tareeq quartz/i.test(slugWords);
     if (slugIsSangam05A) {
       items.push({ href, name: "", text });
       continue;
@@ -154,6 +161,7 @@ def is_hmt_in_target(name: str) -> bool:
         re.search(r"hmt\s+kohinoor\s+quartz", name, re.I)
         or re.search(r"hmt\s+sangam\s+mgss\s+05(?:\s|$)", name, re.I)
         or re.search(r"hmt\s+inox\s+gold\s+igss\s+05\s+yellow", name, re.I)
+        or re.search(r"hmt\s+tareeq\s+quartz", name, re.I)
     )
 
 
@@ -252,7 +260,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
     if not found:
         raise RuntimeError(
             "HMT .in catalog loaded product links, but none matched the configured Kohinoor Quartz, "
-            "Sangam MGSS 05, or Inox Gold IGSS 05 Yellow models. Keeping previous state."
+            "Sangam MGSS 05, Inox Gold IGSS 05 Yellow, or Tareeq Quartz models. Keeping previous state."
         )
     print(f"Recognized {len(found)} watched products on hmtwatches.in.")
     return found
@@ -307,6 +315,27 @@ def collect_watch_stock() -> dict[str, bool]:
                     raise RuntimeError("Could not determine stock status for: " + ", ".join(unknown) + ". Keeping previous state.")
                 if not recognized:
                     raise RuntimeError(f"No target models were recognized on HMT {scope}; keeping previous state.")
+            for fallback_name, url in HMT_STORE_TAREEQ_PRODUCTS.items():
+                page = context.new_page()
+                page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                page.locator("body").wait_for(state="visible", timeout=30000)
+                body = page.locator("body").inner_text(timeout=10000)
+                try:
+                    title = page.locator("h1").first.inner_text(timeout=3000).strip()
+                except PlaywrightTimeoutError:
+                    title = fallback_name
+                if not re.search(r"hmt\s+tareeq\s+quartz", title, re.I):
+                    title = fallback_name
+                lower = body.lower()
+                if re.search(r"out\s+of\s+stock|sold\s*out|coming\s+soon|notify\s+me", lower):
+                    available = False
+                elif re.search(r"add\s+to\s+cart|buy\s+now|in\s+stock", lower):
+                    available = True
+                else:
+                    raise RuntimeError(f"Could not determine stock status for HMT .store product {title!r}; keeping previous state.")
+                result[title] = available
+                print(f"HMT .store direct product result: {title!r} = {'in stock' if available else 'out of stock'}")
+                page.close()
             in_page = context.new_page()
             result.update(collect_hmt_in_stock(in_page))
         finally:
@@ -353,6 +382,8 @@ def main() -> None:
     # The first check of the added site records a baseline to avoid a false restock alert.
     if initialized:
         newly_available = sorted(set(current_available) - previous_available)
+        # The Tareeq variants are new monitors; baseline their current status before alerting on a later restock.
+        newly_available = [name for name in newly_available if not re.search(r"tareeq\s+quartz", name, re.I)]
         if not in_site_initialized:
             newly_available = [name for name in newly_available if not name.startswith(HMT_IN_PREFIX)]
         if newly_available:
@@ -361,7 +392,13 @@ def main() -> None:
                 "HMT watch restock alert\n\n"
                 + lines
                 + "\n\nCheck availability:\n"
-                + "\n".join([*WATCHES.values(), HMT_IN_CATALOG])
+                + "\n".join([
+                    *WATCHES.values(),
+                    *HMT_STORE_TAREEQ_PRODUCTS.values(),
+                    HMT_IN_CATALOG,
+                    HMT_IN_KNOWN_PRODUCTS["HMT Tareeq Quartz Sunray Blue"],
+                    HMT_IN_KNOWN_PRODUCTS["HMT Tareeq Quartz Turquoise Blue"],
+                ])
             )
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
