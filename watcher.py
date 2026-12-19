@@ -78,6 +78,7 @@ def is_watched_product(name: str, scope: str) -> bool:
 
 
 HMT_IN_CATALOG = "https://www.hmtwatches.in/watches"
+HMT_IN_NEW_LISTED = HMT_IN_CATALOG + "#menu2"
 HMT_IN_PREFIX = "[hmtwatches.in] "
 HMT_IN_KNOWN_PRODUCTS = {
     "HMT Kohinoor Quartz B1 Black": "https://www.hmtwatches.in/product_overview?id=eyJpdiI6ImhIWmFEUy9Ea2VDRDgxTmdrQU5md2c9PSIsInZhbHVlIjoiWVl4OTlwWXRTY0JZMldNNituQzljZz09IiwibWFjIjoiMzQ4MjE5ZDEzNTc2ODU3YjZkYzc5MGI2ZTg1YTQ4ZDkyNzQ5YzZjODdkYmJjNWNjNWI3YjVmNGY5YzBlMzMxNCIsInRhZyI6IiJ9",
@@ -157,53 +158,64 @@ def is_hmt_in_target(name: str) -> bool:
 
 
 def collect_hmt_in_stock(page) -> dict[str, bool]:
-    page.goto(HMT_IN_CATALOG, wait_until="domcontentloaded", timeout=60000)
-    page.locator("body").wait_for(state="visible", timeout=30000)
-    try:
-        page.wait_for_load_state("networkidle", timeout=15000)
-    except PlaywrightTimeoutError:
-        pass
-    try:
-        page.locator(HMT_IN_LINK_SELECTOR).first.wait_for(state="attached", timeout=30000)
-    except PlaywrightTimeoutError:
-        title = page.title()
-        excerpt = page.locator("body").inner_text(timeout=5000)[:500]
-        raise RuntimeError(
-            f"HMT .in catalog rendered no product links. Page title: {title!r}; visible text: {excerpt!r}"
-        ) from None
-
     candidates: dict[str, str] = {}
-    previous_count = -1
-    for _ in range(60):
-        links = page.locator(HMT_IN_LINK_SELECTOR)
-        items = links.evaluate_all(HMT_IN_CARDS)
-        raw_link_count = links.count()
-        if not items and raw_link_count:
-            raise RuntimeError(
-                f"HMT .in DOM had {raw_link_count} product links, but the scanner extracted none."
-            )
-        for item in items:
-            name = item.get("name", "").strip()
-            if is_hmt_in_target(name):
-                candidates[item["href"]] = name
-        if len(items) == previous_count:
-            break
-        previous_count = len(items)
-        load_more = page.locator("#loadMoreBtnData")
-        if not load_more.count() or not load_more.is_visible():
-            break
+    catalog_views = (
+        ("catalog", HMT_IN_CATALOG),
+        ("NEWLY LISTED", HMT_IN_NEW_LISTED),
+    )
+    for view_name, view_url in catalog_views:
+        page.goto(view_url, wait_until="domcontentloaded", timeout=60000)
+        page.locator("body").wait_for(state="visible", timeout=30000)
         try:
-            load_more.click(timeout=10000)
-            page.wait_for_function(
-                """({selector, previous}) => new Set(Array.from(document.querySelectorAll(selector)).map(a => a.href)).size > previous""",
-                arg={"selector": HMT_IN_LINK_SELECTOR, "previous": len(items)},
-                timeout=10000,
-            )
+            page.wait_for_load_state("networkidle", timeout=15000)
         except PlaywrightTimeoutError:
-            break
+            pass
+        try:
+            page.locator(HMT_IN_LINK_SELECTOR).first.wait_for(state="attached", timeout=30000)
+        except PlaywrightTimeoutError:
+            title = page.title()
+            excerpt = page.locator("body").inner_text(timeout=5000)[:500]
+            raise RuntimeError(
+                f"HMT .in {view_name} view rendered no product links. Page title: {title!r}; visible text: {excerpt!r}"
+            ) from None
 
-    if not previous_count:
-        raise RuntimeError("HMT .in catalog scan completed without any product links.")
+        view_candidates: dict[str, str] = {}
+        previous_count = -1
+        for _ in range(60):
+            links = page.locator(HMT_IN_LINK_SELECTOR)
+            items = links.evaluate_all(HMT_IN_CARDS)
+            raw_link_count = links.count()
+            if not items and raw_link_count:
+                raise RuntimeError(
+                    f"HMT .in {view_name} view had {raw_link_count} product links, but the scanner extracted none."
+                )
+            for item in items:
+                name = item.get("name", "").strip()
+                if is_hmt_in_target(name):
+                    view_candidates[item["href"]] = name
+            if len(items) == previous_count:
+                break
+            previous_count = len(items)
+            load_more = page.locator("#loadMoreBtnData")
+            if not load_more.count() or not load_more.is_visible():
+                break
+            try:
+                load_more.click(timeout=10000)
+                page.wait_for_function(
+                    """({selector, previous}) => new Set(Array.from(document.querySelectorAll(selector)).map(a => a.href)).size > previous""",
+                    arg={"selector": HMT_IN_LINK_SELECTOR, "previous": len(items)},
+                    timeout=10000,
+                )
+            except PlaywrightTimeoutError:
+                break
+
+        if not previous_count:
+            raise RuntimeError(f"HMT .in {view_name} scan completed without any product links.")
+        candidates.update(view_candidates)
+        print(
+            f"HMT .in {view_name}: scanned {previous_count} unique product links; "
+            f"found {len(view_candidates)} matching models."
+        )
     for name, url in HMT_IN_KNOWN_PRODUCTS.items():
         candidates.setdefault(url, name)
     print(f"HMT .in catalog: scanned {previous_count} unique product links; checking {len(candidates)} matching and confirmed product pages.")
