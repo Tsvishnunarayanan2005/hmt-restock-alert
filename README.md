@@ -4,7 +4,7 @@ Checks the watched non-automatic HMT Kohinoor Quartz models, Sangam MGSS 05 colo
 
 ## Where it runs
 
-The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone do not need to stay on; Telegram can deliver the alert to both. It checks hourly and increases to every 10 minutes from 10:00 AM to 11:30 AM IST, every day until you disable the workflow. The repository is public, so the source and saved stock snapshot are public. The Telegram bot token is only read from an Actions secret and must never be committed.
+A single cron-job.org job dispatches the GitHub Actions checker every 3 minutes, 24/7, in Asia/Kolkata. cron-job.org is free at this interval, and standard GitHub-hosted runners are free for this public repository. Your laptop and phone do not need to stay on; Telegram can deliver the alert to both. The previous separate peak-hour jobs are paused. The repository is public, so the source and saved stock snapshot are public. The Telegram bot token is only read from an Actions secret and must never be committed.
 
 ## One-time setup
 
@@ -17,16 +17,16 @@ The scheduled check runs on GitHub Actions in the cloud. Your laptop and phone d
    - `TELEGRAM_BOT_TOKEN`: the token from BotFather
    - `TELEGRAM_CHAT_ID`: the numeric chat ID from step 2
 4. Go to **Actions → HMT Kohinoor Restock Alert → Run workflow** once. This records the current stock as the baseline; it does not send an alert for watches that are already available.
-5. The workflow checks hourly throughout the day and every 10 minutes from 10:00 AM through 11:30 AM IST. GitHub may start scheduled runs a little after the requested time. It continues until you disable the workflow.
+5. The cron-job.org schedule dispatches the checker every 3 minutes all day. It continues until you disable that job in cron-job.org.
 
 ## Alerts and state
 
 The monitor alerts only on a new in-stock transition for a watched model. It skips the first run to establish a baseline and avoids repeat alerts while a model remains in stock. The current availability snapshot is saved in `data/state.json`.
 
-The checker discovers matching products in the hmtwatches.in catalog and reads their product pages. If HMT changes its page layout, a watched product is not listed there, or automated access fails, that site may not yield a status; review the run log under **Actions**. The existing hmtwatches.store search checks are retained.
+On hmtwatches.in, the checker scans the watches catalog and loads additional products with **Load More**. That catalog includes the **NEWLY LISTED** section, so matching Kohinoor Quartz, Sangam MGSS 05, or Inox Gold IGSS 05 Yellow listings are included. It ignores unrelated new models. “Coming Soon” is treated as unavailable; a listing alone does not trigger an in-stock alert. If HMT changes its page layout, a watched product is not listed there, or automated access fails, that site may not yield a status; review the run log under **Actions**. The hmtwatches.store search checks are retained.
 
 The GitHub Action runs the checker in the cloud; it does not switch execution between your laptop and phone. Both devices can receive the Telegram alert.
 
 ## Local manual run
 
-With Python installed, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your terminal, then run `python watcher.py`. The hourly and 10-minute alert-window schedule is managed by GitHub Actions.
+With Python installed, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in your terminal, then run `python watcher.py`. The recurring 3-minute schedule is managed by cron-job.org.
