@@ -218,7 +218,7 @@ def collect_hmt_in_stock(page) -> dict[str, bool]:
         )
     for name, url in HMT_IN_KNOWN_PRODUCTS.items():
         candidates.setdefault(url, name)
-    print(f"HMT .in catalog: scanned {previous_count} unique product links; checking {len(candidates)} matching and confirmed product pages.")
+    print(f"HMT .in catalog and NEWLY LISTED: checking {len(candidates)} matching and confirmed product pages.")
     for url, name in candidates.items():
         print(f"HMT .in target candidate: {name!r} ({url})")
     found: dict[str, bool] = {}
