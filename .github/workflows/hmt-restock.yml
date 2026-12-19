@@ -41,6 +41,10 @@ jobs:
             https://www.hmtwatches.store/search/kohinoor \
             https://www.hmtwatches.store/search/sangam \
             https://www.hmtwatches.store/search/igss%2005%20yellow \
+            https://www.hmtwatches.store/product/6a41455b-5f12-4ee9-bec2-185c45f1d569 \
+            https://www.hmtwatches.store/product/7281c42e-604a-4bd9-b011-066aa202eddd \
+            https://www.hmtwatches.in/product-687-hmt-tareeq-quartz-sunray-blue \
+            https://www.hmtwatches.in/product-686-hmt-tareeq-quartz-turquoise-blue \
             https://www.hmtwatches.in/watches; do
             status="$(curl -sSL --max-time 30 -A "$HMT_USER_AGENT" -o /dev/null -w "%{http_code}" "$url")"
             echo "HMT response status for $url: $status"
