@@ -512,7 +512,7 @@ def main() -> None:
                     send_telegram(
                         "HMT watch restock alert\n\n" + lines
                         + "\n\nCheck availability:\n"
-                        + "\n".join([*WATCHES.values(), *HMT_STORE_TAREEQ_PRODUCTS.values(), HMT_IN_CATALOG])
+                        + "\n".join([*WATCHES.values(), *HMT_STORE_TAREEQ_PRODUCTS.values(), HMT_IN_CATALOG, HMT_IN_KNOWN_PRODUCTS["HMT Tareeq Quartz Sunray Blue"], HMT_IN_KNOWN_PRODUCTS["HMT Tareeq Quartz Turquoise Blue"]])
                     )
                 # Unknown or skipped products retain their previous state.
                 current_available.difference_update(current)
