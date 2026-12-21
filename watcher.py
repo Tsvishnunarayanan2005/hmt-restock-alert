@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import requests
@@ -29,7 +30,7 @@ CARD_SCAN = r"""
   const stockWords = /sold\s*out|soldout|out\s*of\s*stock|add\s*to\s*cart|buy\s*now|in\s*stock|available|choose\s*options/i;
   const patterns = {
     kohinoor: { alt: /hmt\s+kohinoor/i, title: /hmt\s+kohinoor/gi },
-    sangam: { alt: /hmt\s+sangam\s+mgss\s+05/i, title: /hmt\s+sangam\s+mgss\s+05/gi },
+    sangam: { alt: /hmt\s+sangam\s+mgss\s+05(?![a-z0-9])/i, title: /hmt\s+sangam\s+mgss\s+05(?![a-z0-9])/gi },
     inox_yellow: { alt: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/i, title: /hmt\s+inox\s+gold\s+igss\s+05\s+yellow/gi },
 
   };
@@ -72,7 +73,7 @@ def is_watched_product(name: str, scope: str) -> bool:
     if scope == "kohinoor":
         return bool(re.search(r"hmt\s+kohinoor", name, re.I) and re.search(r"quartz", name, re.I))
     if scope == "sangam":
-        return bool(re.search(r"hmt\s+sangam\s+mgss\s+05", name, re.I))
+        return bool(re.search(r"hmt\s+sangam\s+mgss\s+05(?![a-z0-9])", name, re.I))
     if scope == "inox_yellow":
         return bool(re.search(r"hmt\s+inox\s+gold\s+igss\s+05\s+yellow", name, re.I))
     return False
@@ -235,7 +236,20 @@ def extract_hmt_store_stock_count(page, expected_sku: str) -> int | None:
     return None
 
 
-def collect_hmt_in_stock(page) -> tuple[dict[str, bool], dict[str, int]]:
+def belongs_to_family(name: str, family: str) -> bool:
+    name = name.removeprefix(HMT_IN_PREFIX)
+    if re.search(r"automatic", name, re.I):
+        return False
+    patterns = {
+        "kohinoor": r"hmt\s+kohinoor\s+quartz",
+        "sangam": r"hmt\s+sangam\s+mgss\s+05(?:\s|$)",
+        "tareeq": r"hmt\s+tareeq\s+quartz",
+        "inox_yellow": r"hmt\s+inox\s+gold\s+igss\s+05\s+yellow",
+    }
+    return bool(re.search(patterns[family], name, re.I))
+
+
+def collect_hmt_in_stock(page, family: str) -> tuple[dict[str, bool], dict[str, int]]:
     candidates: dict[str, str] = {}
     catalog_views = (
         ("catalog", HMT_IN_CATALOG),
@@ -269,7 +283,7 @@ def collect_hmt_in_stock(page) -> tuple[dict[str, bool], dict[str, int]]:
                 )
             for item in items:
                 name = item.get("name", "").strip()
-                if is_hmt_in_target(name):
+                if is_hmt_in_target(name) and belongs_to_family(name, family):
                     view_candidates[item["href"]] = name
             if len(items) == previous_count:
                 break
@@ -295,7 +309,8 @@ def collect_hmt_in_stock(page) -> tuple[dict[str, bool], dict[str, int]]:
             f"found {len(view_candidates)} matching models."
         )
     for name, url in HMT_IN_KNOWN_PRODUCTS.items():
-        candidates.setdefault(url, name)
+        if belongs_to_family(name, family):
+            candidates.setdefault(url, name)
     print(f"HMT .in catalog and NEWLY LISTED: checking {len(candidates)} matching and confirmed product pages.")
     for url, name in candidates.items():
         print(f"HMT .in target candidate: {name!r} ({url})")
@@ -333,7 +348,7 @@ def collect_hmt_in_stock(page) -> tuple[dict[str, bool], dict[str, int]]:
             stock_counts[key] = count
             print(f"HMT .in reported quantity: {title!r} = {count}")
         print(f"HMT .in stock result: {title!r} = {'in stock' if available else 'out of stock'}")
-    if not found:
+    if not found and candidates:
         raise RuntimeError(
             "HMT .in catalog loaded product links, but none matched the configured Kohinoor Quartz, "
             "Sangam MGSS 05, Inox Gold IGSS 05 Yellow, or Tareeq Quartz models. Keeping previous state."
@@ -341,7 +356,7 @@ def collect_hmt_in_stock(page) -> tuple[dict[str, bool], dict[str, int]]:
     print(f"Recognized {len(found)} watched products on hmtwatches.in.")
     return found, stock_counts
 
-def collect_watch_stock() -> tuple[dict[str, bool], dict[str, int]]:
+def collect_watch_stock(family: str) -> tuple[dict[str, bool], dict[str, int]]:
     result: dict[str, bool] = {}
     stock_counts: dict[str, int] = {}
     with sync_playwright() as playwright:
@@ -349,6 +364,8 @@ def collect_watch_stock() -> tuple[dict[str, bool], dict[str, int]]:
         try:
             context = browser.new_context(user_agent=USER_AGENT)
             for scope, page_url in WATCHES.items():
+                if scope != family:
+                    continue
                 page = context.new_page()
                 page.goto(page_url, wait_until="domcontentloaded", timeout=60000)
                 page.locator("body").wait_for(state="visible", timeout=30000)
@@ -393,6 +410,8 @@ def collect_watch_stock() -> tuple[dict[str, bool], dict[str, int]]:
                 if not recognized:
                     raise RuntimeError(f"No target models were recognized on HMT {scope}; keeping previous state.")
             for fallback_name, url in HMT_STORE_TAREEQ_PRODUCTS.items():
+                if family != "tareeq":
+                    continue
                 page = context.new_page()
                 page.goto(url, wait_until="domcontentloaded", timeout=60000)
                 page.locator("body").wait_for(state="visible", timeout=30000)
@@ -428,7 +447,7 @@ def collect_watch_stock() -> tuple[dict[str, bool], dict[str, int]]:
                 print(f"HMT .store direct product result: {title!r} = {'in stock' if available else 'out of stock'}")
                 page.close()
             in_page = context.new_page()
-            in_results, in_counts = collect_hmt_in_stock(in_page)
+            in_results, in_counts = collect_hmt_in_stock(in_page, family)
             result.update(in_results)
             stock_counts.update(in_counts)
         finally:
@@ -458,9 +477,6 @@ def main() -> None:
     if os.environ.get("TELEGRAM_TEST", "").strip().lower() in {"1", "true", "yes"}:
         send_telegram("✅ HMT restock checker test: Telegram notifications are connected.")
         print("Telegram test message sent.")
-    current, stock_counts = collect_watch_stock()
-    current_available = sorted(name for name, available in current.items() if available)
-
     if STATE_FILE.exists():
         previous_data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
         previous_available = set(previous_data.get("available", []))
@@ -472,36 +488,48 @@ def main() -> None:
         initialized = False
         in_site_initialized = False
 
-    # The first check of the added site records a baseline to avoid a false restock alert.
-    if initialized:
-        newly_available = sorted(set(current_available) - previous_available)
-        if not in_site_initialized:
-            newly_available = [name for name in newly_available if not name.startswith(HMT_IN_PREFIX)]
-        if newly_available:
-            lines = "\n".join(
-                f"• {name} — Stock: {stock_counts[name]}" if name in stock_counts else f"• {name}"
-                for name in newly_available
-            )
-            send_telegram(
-                "HMT watch restock alert\n\n"
-                + lines
-                + "\n\nCheck availability:\n"
-                + "\n".join([
-                    *WATCHES.values(),
-                    *HMT_STORE_TAREEQ_PRODUCTS.values(),
-                    HMT_IN_CATALOG,
-                    HMT_IN_KNOWN_PRODUCTS["HMT Tareeq Quartz Sunray Blue"],
-                    HMT_IN_KNOWN_PRODUCTS["HMT Tareeq Quartz Turquoise Blue"],
-                ])
-            )
+    current_available = set(previous_available)
+    in_site_model_count = previous_data.get("hmtwatches_in_model_count", 0)
+    errors = []
+    families = ("kohinoor", "sangam", "tareeq", "inox_yellow")
+    with ThreadPoolExecutor(max_workers=len(families)) as executor:
+        futures = {executor.submit(collect_watch_stock, family): family for family in families}
+        for future in as_completed(futures):
+            family = futures[future]
+            try:
+                current, stock_counts = future.result()
+                if not current:
+                    raise RuntimeError("No stock results for this watch family.")
+                available = {name for name, status in current.items() if status}
+                newly_available = sorted(available - previous_available) if initialized else []
+                if not in_site_initialized:
+                    newly_available = [name for name in newly_available if not name.startswith(HMT_IN_PREFIX)]
+                if newly_available:
+                    lines = "\n".join(
+                        f"• {name} — Stock: {stock_counts[name]}" if name in stock_counts else f"• {name}"
+                        for name in newly_available
+                    )
+                    send_telegram(
+                        "HMT watch restock alert\n\n" + lines
+                        + "\n\nCheck availability:\n"
+                        + "\n".join([*WATCHES.values(), *HMT_STORE_TAREEQ_PRODUCTS.values(), HMT_IN_CATALOG])
+                    )
+                # Unknown or skipped products retain their previous state.
+                current_available.difference_update(current)
+                current_available.update(available)
+                if any(name.startswith(HMT_IN_PREFIX) for name in current):
+                    in_site_model_count = max(1, in_site_model_count)
+                print(f"{family}: checked {len(current)} products; {len(available)} available.")
+            except Exception as exc:
+                errors.append(family)
+                print(f"{family} watcher failed: {exc}")
 
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    in_site_model_count = sum(1 for name in current if name.startswith(HMT_IN_PREFIX))
     state = {
-        "initialized": True,
+        "initialized": initialized or not errors,
         "hmtwatches_in_initialized": in_site_model_count > 0,
         "hmtwatches_in_model_count": in_site_model_count,
-        "available": current_available,
+        "available": sorted(current_available),
     }
     new_text = json.dumps(state, indent=2, ensure_ascii=False) + "\n"
     old_text = STATE_FILE.read_text(encoding="utf-8") if STATE_FILE.exists() else ""
@@ -510,7 +538,10 @@ def main() -> None:
         print("Availability state updated.")
     else:
         print("No availability changes.")
-    print(f"Recognized {len(current)} watched models; {len(current_available)} currently available.")
+    print(f"Recorded {len(current_available)} available watched models.")
+    if errors:
+        raise RuntimeError("Watchers failed: " + ", ".join(errors))
 
 if __name__ == "__main__":
     main()
+
