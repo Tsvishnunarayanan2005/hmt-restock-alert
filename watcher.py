@@ -475,8 +475,6 @@ def main() -> None:
     # The first check of the added site records a baseline to avoid a false restock alert.
     if initialized:
         newly_available = sorted(set(current_available) - previous_available)
-        # The Tareeq variants are new monitors; baseline their current status before alerting on a later restock.
-        newly_available = [name for name in newly_available if not re.search(r"tareeq\s+quartz", name, re.I)]
         if not in_site_initialized:
             newly_available = [name for name in newly_available if not name.startswith(HMT_IN_PREFIX)]
         if newly_available:
